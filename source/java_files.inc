@@ -11,24 +11,63 @@ static const char *file_path(struct dvm *vm,dvm_ref file)
     return o && o->cls && !strcmp(o->cls->name,"java/io/File")?o->data:NULL;
 }
 #include "java_streams.inc"
-static bool java_files(struct startup_trace *trace,struct dvm *vm,const char *cls,
+static bool java_files_runtime(AndroidRuntime *runtime,struct startup_trace *trace,struct dvm *vm,const char *cls,
     const char *method,const char *sig,dvm_ref self,const union dvm_value *args,int nargs,
     union dvm_value *out)
 {
-    if (!self || !trace->cxx) return false;
-    AndroidRuntime *runtime=ndk_runtime(trace->cxx);
+    if (!self || !runtime) return false;
     char path[256];
-    if (trace->attached && (self==trace->application || self==trace->base || self==trace->activity) &&
-        !nargs && !strcmp(sig,"()Ljava/io/File;")) {
-        const char *dir=!strcmp(method,"getFilesDir")?"/files":!strcmp(method,"getCacheDir")?"/cache":
-            !strcmp(method,"getDataDir")?"":!strcmp(method,"getNoBackupFilesDir")?"/no_backup":NULL;
-        if (!dir || !trace->package || strlen(trace->package)>180 || strchr(trace->package,'/')) return false;
+    if (trace->attached && (self==trace->application || self==trace->base || self==trace->activity)) {
+        const char *dir=NULL,*name=NULL;
+        bool input=nargs==1 && !strcmp(method,"openFileInput") && !strcmp(sig,"(Ljava/lang/String;)Ljava/io/FileInputStream;");
+        bool output=nargs==2 && !strcmp(method,"openFileOutput") && !strcmp(sig,"(Ljava/lang/String;I)Ljava/io/FileOutputStream;");
+        bool remove=nargs==1 && !strcmp(method,"deleteFile") && !strcmp(sig,"(Ljava/lang/String;)Z");
+        bool named=nargs==2 && !strcmp(method,"getDir") && !strcmp(sig,"(Ljava/lang/String;I)Ljava/io/File;");
+        bool stream_path=nargs==1 && !strcmp(method,"getFileStreamPath") && !strcmp(sig,"(Ljava/lang/String;)Ljava/io/File;");
+        if (input || output || remove || stream_path || named) {
+            if (!args[0].l) {
+                dvm__throw(vm,"java/lang/NullPointerException","null file name");return true;
+            }
+            name=dvm_string_utf8(vm,args[0].l);
+            if (!name) return false;
+            if (!*name || strchr(name,'/') || !strcmp(name,".") || !strcmp(name,"..")) {
+                dvm__throw(vm,"java/lang/IllegalArgumentException","invalid private file name");return true;
+            }
+            if ((output || named) && args[1].i && !(output && args[1].i==32768)) return false;
+            dir=named?"/app_":"/files";
+        } else if (!nargs && !strcmp(sig,"()Ljava/io/File;")) {
+            dir=!strcmp(method,"getFilesDir")?"/files":!strcmp(method,"getCacheDir")?"/cache":
+                !strcmp(method,"getCodeCacheDir")?"/code_cache":!strcmp(method,"getDataDir")?"":
+                !strcmp(method,"getNoBackupFilesDir")?"/no_backup":NULL;
+        }
+        const char *pkg=trace->package;
+        if (!dir || !pkg || !*pkg || strlen(pkg)>180 || strchr(pkg,'/') ||
+            !strcmp(pkg,".") || !strcmp(pkg,"..")) return false;
         const char *roots[]={"/data","/data/user","/data/user/0"};
         for (unsigned i=0;i<3;i++) if (android_file_mode(runtime,roots[i],true)!=0040000) return false;
-        snprintf(path,sizeof path,"/data/user/0/%.180s",trace->package);
+        snprintf(path,sizeof path,"/data/user/0/%.180s",pkg);
         if (android_file_mode(runtime,path,true)!=0040000) return false;
         strcat(path,dir);
-        if (android_file_mode(runtime,path,true)!=0040000) return false;
+        if (!named && android_file_mode(runtime,path,true)!=0040000) return false;
+        if (name) {
+            if (strlen(path)+strlen(name)+(named?0:1)>=sizeof path) {
+                dvm__throw(vm,"java/lang/IllegalArgumentException","private path too long");return true;
+            }
+            if (!named) strcat(path,"/");
+            strcat(path,name);
+        }
+        if (named && android_file_mode(runtime,path,true)!=0040000) return false;
+        if (remove) {out->i=android_file_delete(runtime,path);return true;}
+        if (input || output) {
+            union dvm_value init[2]={{.l=file_object(vm,path)},{.i=output && args[1].i!=0}};
+            if (!init[0].l) return false;
+            const char *type=output?"java/io/FileOutputStream":"java/io/FileInputStream";
+            dvm_ref stream=dvm_new_object(vm,dvm_find_class_or_external(vm,type));
+            if (!stream || !java_streams(runtime,trace->log,vm,stream,"<init>",
+                output?"(Ljava/io/File;Z)V":"(Ljava/io/File;)V",init,output?2:1,out)) return false;
+            out->l=dvm_exception(vm)?0:stream;
+            return true;
+        }
         out->l=file_object(vm,path);return out->l!=0;
     }
     if (java_streams(runtime,trace->log,vm,self,method,sig,args,nargs,out)) return true;
@@ -45,7 +84,20 @@ static bool java_files(struct startup_trace *trace,struct dvm *vm,const char *cl
         o->data=strdup(path);return o->data!=NULL;
     }
     const char *s=file_path(vm,self);
-    if (!s || nargs) return false;
+    if (!s) return false;
+    if (nargs==1 && !strcmp(method,"renameTo") && !strcmp(sig,"(Ljava/io/File;)Z")) {
+        if (!args[0].l) dvm__throw(vm,"java/lang/NullPointerException","null destination");
+        else out->i=android_file_rename(runtime,s,file_path(vm,args[0].l));
+        return true;
+    }
+    if (nargs) return false;
+    if (!strcmp(method,"length") && !strcmp(sig,"()J")) {out->j=android_file_length(runtime,s);return true;}
+    if (!strcmp(method,"delete") && !strcmp(sig,"()Z")) {out->i=android_file_delete(runtime,s);return true;}
+    if (!strcmp(method,"createNewFile") && !strcmp(sig,"()Z")) {
+        out->i=android_file_create(runtime,s);
+        if (out->i<0) dvm__throw(vm,"java/io/IOException","cannot create virtual file");
+        return true;
+    }
     if (!strcmp(method,"getPath") || !strcmp(method,"toString")) {
         out->l=dvm_new_string(vm,s);return out->l!=0;
     }
@@ -83,4 +135,12 @@ static bool java_files(struct startup_trace *trace,struct dvm *vm,const char *cl
         out->i=android_file_mode(runtime,s,true)==0040000;return true;
     }
     return false;
+}
+
+static bool java_files(struct startup_trace *trace,struct dvm *vm,const char *cls,
+    const char *method,const char *sig,dvm_ref self,const union dvm_value *args,int nargs,
+    union dvm_value *out)
+{
+    return self && trace->cxx && java_files_runtime(ndk_runtime(trace->cxx),trace,vm,cls,
+        method,sig,self,args,nargs,out);
 }

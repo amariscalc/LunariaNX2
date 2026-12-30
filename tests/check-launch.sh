@@ -25,6 +25,4 @@ cd "$work"
 ./vm --startup > boot.log
 echo "dpi=${2:-320}"
 grep -E '^(manifest_package|manifest_version|package_mode|package_version_code|load_library_request|application_class_init|lifecycle|dex_jni_path|dex_jni_status|dex_jni|guest_exception_at|first_external_failure|elf_dependency|apple_[a-z_]+|launcher_[a-z_]+|window_presented)=' boot.log | grep -v '^load_library_request=nx2probe'
-for flag in apple_created launcher_created window_presented; do
-    grep -qx "$flag=yes" boot.log || exit 3
-done
+python3 "$root/diagnose.py" boot.log >&2

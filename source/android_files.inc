@@ -23,6 +23,37 @@ static Node *add_entry(AndroidRuntime *s,const char *path,unsigned mode,Node *ex
     ++n->links;e->node=n;strcpy(e->path,path);
     return n;
 }
+static void detach_entry(Entry *e)
+{
+    Node *node=e->node;
+    e->node=NULL;
+    --node->links;
+    release_node(node);
+}
+/* All checks precede replacement. Open readers retain the old inode. */
+static int move_file(AndroidRuntime *s,Entry *src,const char *to)
+{
+    Entry *dst=entry(s,to);
+    if (!src) return 2;
+    if (kind(src->node)==DIRMODE) return 1;
+    if (dst && dst->node==src->node) return 0;
+    if (dst && kind(dst->node)==DIRMODE) return 21;
+    if (dst) detach_entry(dst);
+    strcpy(src->path,to);
+    return 0;
+}
+static int remove_entry(AndroidRuntime *s,Entry *e)
+{
+    if (!e) return 2;
+    if (!strcmp(e->path,"/") || !strcmp(s->cwd,e->path)) return 16;
+    if (kind(e->node)==DIRMODE) {
+        size_t len=strlen(e->path);
+        for (unsigned i=0;i<NODES;i++) if (s->entries[i].node &&
+            !strncmp(s->entries[i].path,e->path,len) && s->entries[i].path[len]=='/') return 39;
+    }
+    detach_entry(e);
+    return 0;
+}
 static bool resize_node(Node *n,U len)
 {
     if (len>MAXFILE) return false;
@@ -254,9 +285,13 @@ static bool files(PARAMS)
         if (op==OP_link || op==OP_rename) {
             if (!guest_path(b,-100,y,other) || !parent_dir(s,other)) ERR(2);
             if (kind(n)==DIRMODE) ERR(1);
-            if (entry(s,other)) ERR(17);
-            if (op==OP_rename) strcpy(e->path,other);
-            else if (!add_entry(s,other,0,n)) ERR(28);
+            if (op==OP_rename) {
+                int rc=move_file(s,e,other);
+                if (rc) ERR(rc);
+            } else {
+                if (entry(s,other)) ERR(17);
+                if (!add_entry(s,other,0,n)) ERR(28);
+            }
             RET(0);
         }
         if (op==OP_readlink) {
@@ -278,13 +313,11 @@ static bool files(PARAMS)
             if (y==3) RET(PATHCAP-2);
             ERR(22);
         }
-        if (!strcmp(path,"/") || !strcmp(s->cwd,path)) ERR(16);
-        if (kind(n)==DIRMODE) {
-            if (op==OP_unlinkat && !(z&512)) ERR(21);
-            for (unsigned i=0;i<NODES;i++) if (s->entries[i].node &&
-                !strncmp(s->entries[i].path,path,strlen(path)) && s->entries[i].path[strlen(path)]=='/') ERR(39);
-        }
-        e->node=NULL;--n->links;release_node(n);RET(0);
+        if (kind(n)==DIRMODE && op==OP_unlinkat && !(z&512)) ERR(21);
+        if (kind(n)!=DIRMODE && op==OP_unlinkat && (z&512)) ERR(20);
+        int rc=remove_entry(s,e);
+        if (rc) ERR(rc);
+        RET(0);
     }
     default:break;
     }
@@ -499,4 +532,31 @@ int android_stream_read(AndroidStream *st,void *dst,size_t count)
 bool android_stream_write(AndroidStream *st,const void *src,size_t count)
 {
     return write_file(&st->file,src,count);
+}
+
+bool android_file_rename(AndroidRuntime *s,const char *src,const char *dst)
+{
+    char from[PATHCAP],to[PATHCAP];
+    return android_canonical_path(s,src,from,sizeof from) &&
+           android_canonical_path(s,dst,to,sizeof to) && parent_dir(s,to) &&
+           !move_file(s,entry(s,from),to);
+}
+bool android_file_delete(AndroidRuntime *s,const char *path)
+{
+    char full[PATHCAP];
+    return android_canonical_path(s,path,full,sizeof full) && !remove_entry(s,entry(s,full));
+}
+size_t android_file_length(AndroidRuntime *s,const char *path)
+{
+    char full[PATHCAP];
+    if (!android_canonical_path(s,path,full,sizeof full)) return 0;
+    Entry *e=entry(s,full);
+    return e && kind(e->node)==REGMODE?e->node->len:0;
+}
+int android_file_create(AndroidRuntime *s,const char *path)
+{
+    char full[PATHCAP];
+    if (!android_canonical_path(s,path,full,sizeof full) || !parent_dir(s,full)) return -1;
+    if (entry(s,full)) return 0;
+    return add_entry(s,full,REGMODE|(0666&~s->creation_mask),NULL)?1:-1;
 }

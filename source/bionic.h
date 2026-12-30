@@ -52,4 +52,8 @@ int android_stream_read(AndroidStream *,void *,size_t);
 bool android_stream_write(AndroidStream *,const void *,size_t);
 size_t android_stream_available(AndroidStream *);
 int android_file_mode(AndroidRuntime *,const char *,bool);
+bool android_file_rename(AndroidRuntime *,const char *,const char *);
+bool android_file_delete(AndroidRuntime *,const char *);
+size_t android_file_length(AndroidRuntime *,const char *);
+int android_file_create(AndroidRuntime *,const char *);
 bool android_canonical_path(AndroidRuntime *,const char *,char *,size_t);

@@ -5,6 +5,7 @@ export PYTHONUTF8=1
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
+python3 "$ROOT/tests/test_diagnose.py"
 bash "$ROOT/tests/run-cpu.sh"
 bash "$ROOT/tests/check-unicode.sh"
 python3 "$ROOT/tests/test_ouncarium.py"

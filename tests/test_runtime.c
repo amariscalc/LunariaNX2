@@ -106,6 +106,11 @@ static void files_test(void)
     assert(!C(fchmodat,dir,1160,0600,0));
     assert(!C(utimensat,dir,1160,0,0) && !C(stat,1160,1500) && read64(1548)==4);
     assert(!C(link,1160,S(1800,"copy")) && !C(rename,1800,S(1820,"new")));
+    assert(!C(rename,1820,1160) && !C(stat,1820,1500));
+    U old=C(open,S(1860,"old"),66,0644);
+    assert(old!=UINT64_MAX && !C(rename,1820,1860));
+    assert(!C(fstat,old,1500) && !read64(1548) && !C(close,old));
+    assert(!C(rename,1860,1820));
     assert(!C(truncate,1820,2) && !C(stat,1160,1500) && read64(1548)==2);
     assert(!C(symlink,1160,S(1850,"link")) && !C(lstat,1850,1500));
     assert(C(readlink,1850,1900,16)==4 && EQ(1900,"dest"));

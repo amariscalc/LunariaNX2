@@ -13,6 +13,8 @@ El script crea un directorio temporal, prepara los APK originales, compila el in
 
 La línea `dex_jni_path=directory` indica que el resultado de convertir una cadena de ruta a bytes corresponde a un directorio del sistema de archivos virtual. Se comprueba sin crear el directorio ni escribir su nombre en el registro. Esta comprobación por sí sola no certifica que un servicio de Android esté disponible ni que la aplicación pueda completar sus operaciones allí.
 
+Para revisar un registro de la SD ejecuta `python3 diagnose.py /ruta/probe.log`. El resumen indica la primera fase pendiente y el último resultado JNI disponible. Devuelve 0 si se presentó la ventana, 3 si no se alcanzó y 2 si el registro es incompleto o contradictorio.
+
 ### Pruebas de regresión
 
 ```bash
@@ -31,7 +33,7 @@ La suite comprueba el estado observado, incluido el punto de parada. Un resultad
 
 1. En Windows abre `Lunaria.cmd`, elige **0** y facilita la ruta del XAPK. En Linux o WSL utiliza la primera orden de abajo. Elige un destino nuevo. El preparador valida el perfil local, conserva las firmas y copia el APK base, ARM64 y una sola densidad.
 2. Para compilar ejecuta la segunda orden en Bash. Se requieren devkitA64, libounce y las herramientas de devkitPro, o una imagen local de Docker `ounce-devkit:latest` seleccionable con `OUNCE_IMAGE`. Se necesita zlib para el destino en `$DEVKITPRO/portlibs/switch` o en `ZLIB_ROOT`. Sin zlib, las pruebas básicas siguen disponibles y se bloquea la lectura del paquete.
-3. Tras una compilación correcta, extrae `build/Lunaria-NX2-0.21.0-SD.zip` en la raíz de la SD. Copia también el contenido de `stage/` a esa raíz para situar los APK en `/switch/lunaria-probe/apple/`. El ZIP para SD solo contiene el NRO y los cuatro archivos de prueba propios.
+3. Tras una compilación correcta, extrae `build/Lunaria-NX2-0.22.0-SD.zip` en la raíz de la SD. Copia también el contenido de `stage/` a esa raíz para situar los APK en `/switch/lunaria-probe/apple/`. El ZIP para SD solo contiene el NRO y los cuatro archivos de prueba propios.
 4. Abre **Lunaria NX2 Probe** en hbmenu. Conserva una copia de `/switch/lunaria-probe/probe.log` antes de reiniciar, ya que cada ejecución reemplaza el registro.
 
 ```bash

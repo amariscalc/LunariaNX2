@@ -114,6 +114,58 @@ static uint64_t file_op(BionicBus *bus,const char *name,uint64_t a,uint64_t b,ui
     assert(op && bionic_dispatch_args(bus,op,(uint64_t[]){a,b,c,d},4,&value));
     return value;
 }
+static void test_private_files(struct dvm *vm)
+{
+    AndroidRuntime *fs=android_create();
+    dvm_ref ctx=dvm_new_object(vm,dvm_find_class_or_external(vm,"android/content/Context"));
+    struct startup_trace t={.attached=true,.base=ctx,.package="example.test"};
+    Value a[2]={{0},{0}},v={0};
+    assert(ctx && fs);
+#define CALL(obj,m,s,n) assert(java_files_runtime(fs,&t,vm,"java/io/File",m,s,obj,a,n,&v))
+#define PATH(name) a[0].l=dvm_new_string(vm,name);CALL(ctx,"getFileStreamPath","(Ljava/lang/String;)Ljava/io/File;",1)
+#define OUTPUT(name,mode) a[0].l=dvm_new_string(vm,name);a[1].i=mode;CALL(ctx,"openFileOutput","(Ljava/lang/String;I)Ljava/io/FileOutputStream;",2)
+#define INPUT(name) a[0].l=dvm_new_string(vm,name);CALL(ctx,"openFileInput","(Ljava/lang/String;)Ljava/io/FileInputStream;",1)
+    PATH("state");dvm_ref target=v.l;
+    assert(!strcmp(file_path(vm,target),"/data/user/0/example.test/files/state"));
+    CALL(target,"createNewFile","()Z",0);assert(v.i);
+    CALL(target,"createNewFile","()Z",0);assert(!v.i);
+    OUTPUT("state",0);dvm_ref stream=v.l;
+    a[0].i=12;CALL(stream,"write","(I)V",1);CALL(stream,"close","()V",0);
+    INPUT("state");dvm_ref reader=v.l;
+    PATH("tmp");dvm_ref temp=v.l;
+    for (int i=0;i<2;i++) {
+        OUTPUT("tmp",i?32768:0);stream=v.l;
+        a[0].i=34+i;CALL(stream,"write","(I)V",1);CALL(stream,"close","()V",0);
+    }
+    CALL(ctx,"getFilesDir","()Ljava/io/File;",0);dvm_ref dir=v.l;
+    CALL(dir,"delete","()Z",0);assert(!v.i);
+    a[0].l=dir;CALL(temp,"renameTo","(Ljava/io/File;)Z",1);assert(!v.i);
+    a[0].l=target;CALL(temp,"renameTo","(Ljava/io/File;)Z",1);assert(v.i);
+    CALL(temp,"exists","()Z",0);assert(!v.i);
+    CALL(target,"length","()J",0);assert(v.j==2);
+    CALL(reader,"read","()I",0);assert(v.i==12);CALL(reader,"close","()V",0);
+    INPUT("state");reader=v.l;
+    CALL(reader,"read","()I",0);assert(v.i==34);
+    CALL(reader,"read","()I",0);assert(v.i==35);
+    CALL(reader,"close","()V",0);
+    t.package="second.test";
+    PATH("state");dvm_ref second=v.l;
+    CALL(second,"exists","()Z",0);assert(!v.i);
+    t.package="example.test";
+    a[0].l=dvm_new_string(vm,"state");CALL(ctx,"deleteFile","(Ljava/lang/String;)Z",1);assert(v.i);
+    CALL(dir,"delete","()Z",0);assert(v.i && !dvm_exception(vm));
+    OUTPUT("../state",0);assert(dvm_exception(vm));dvm_clear_exception(vm);
+    a[0].l=dvm_new_string(vm,"media");a[1].i=0;
+    CALL(ctx,"getDir","(Ljava/lang/String;I)Ljava/io/File;",2);
+    assert(!strcmp(file_path(vm,v.l),"/data/user/0/example.test/app_media"));
+#undef CALL
+#undef PATH
+#undef INPUT
+#undef OUTPUT
+    android_destroy(fs);
+    puts("PASS private Context streams, package isolation, file replacement, retained readers and invalid names");
+}
+
 static void test_java_files(AppJNI *jni)
 {
     static BionicHeap heap;
@@ -245,7 +297,7 @@ int main(void)
     struct dvm_hooks hooks={0};
     struct dvm *vm=dvm_create(&hooks);assert(vm);
     AppJNI *jni=calloc(1,sizeof *jni);assert(jni);jni->vm=vm;
-    test_bytes(jni);test_unicode(jni);test_java_files(jni);
+    test_bytes(jni);test_unicode(jni);test_java_files(jni);test_private_files(jni->vm);
     test_prefs(vm);
     test_thread(vm);
     free(jni);dvm_destroy(vm);

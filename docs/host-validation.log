@@ -8,7 +8,7 @@ PASS 1112064 Unicode scalars round-tripped through standard and modified UTF-8, 
 .Acepta en Android la conexión de tu PC si aparece el aviso.
 .
 ----------------------------------------------------------------------
-Ran 8 tests in 0.014s
+Ran 8 tests in 0.008s
 
 OK
 ...
@@ -31,6 +31,7 @@ PASS JNI name encoding, UTF-8 ASCII path, byte array length, bounds, abort and r
 PASS JNI UTF-16, modified UTF-8, Android UTF-8, embedded NUL, surrogate pairs, regions and copy ownership
 PASS shared Java/Bionic streams, append, slices, bounds, skip, unlink, EOF, close and truncation
 PASS synthetic Unicode path from Java to JNI and Bionic stat, write, read and removal
+PASS private Context streams, package isolation, file replacement, retained readers and invalid names
 PASS preferences isolation, defaults, staged edits, snapshots and removal
 PASS thread identity and ThreadLocal isolation
 [dvm] loaded switch/lunaria-probe/audio.dex: 1 classes, 24 methods
@@ -54,11 +55,11 @@ Preparado sin Android. Solo datos de aplicación, sin motor ejecutable.
 [dvm] loaded switch/lunaria-probe/apple/classes2.dex: 10539 classes, 65399 methods
 [dvm] loaded switch/lunaria-probe/apple/classes3.dex: 7725 classes, 64685 methods
 [dvm] loaded switch/lunaria-probe/apple/classes4.dex: 10073 classes, 57712 methods
-[dvm] thread Xj/a$b.run() ran 724 steps
-[dvm] thread Xj/a$b.run() ran 1449 steps
-[dvm] thread Xj/a$b.run() ran 9050 steps
-[dvm] thread Xj/a$b.run() ran 759 steps
-[dvm] thread Xj/a$b.run() ran 4860 steps
+[dvm] thread Xj/a$b.run() ran 726 steps
+[dvm] thread Xj/a$b.run() ran 1451 steps
+[dvm] thread Xj/a$b.run() ran 9089 steps
+[dvm] thread Xj/a$b.run() ran 760 steps
+[dvm] thread Xj/a$b.run() ran 4861 steps
 [dvm] uncaught R8/b in com/apple/android/music/AppleMusicApplication.onCreate
 [dvm]   at H1/a.n(I)V +0x24
 [dvm]   at Q8/a.<init>(Lg7/d;Lee/j;)V

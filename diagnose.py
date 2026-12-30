@@ -1,0 +1,56 @@
+"""Resume un único arranque de Lunaria a partir de probe.log o check-launch.sh."""
+import argparse
+import re
+from pathlib import Path
+
+STEPS = (
+    ("apple_oncreate_called", "entrada en Application.onCreate"),
+    ("apple_created", "retorno de Application.onCreate"),
+    ("launcher_oncreate_called", "entrada en MainActivity.onCreate"),
+    ("launcher_created", "retorno de MainActivity.onCreate"),
+    ("window_presented", "presentación de la ventana"),
+)
+
+
+def diagnose(lines):
+    fields = {}
+    allowed = {key for key, _ in STEPS} | {"apple_startup", "dex_jni_status"}
+    for line in lines:
+        key, sep, value = line.rstrip("\r\n").partition("=")
+        if not sep or key not in allowed:
+            continue
+        if key in fields and key != "dex_jni_status":
+            return 2, "Hay registros duplicados. Usa un solo arranque."
+        fields[key] = value
+    status = fields.get("apple_startup", "")
+    if not re.fullmatch(r"[a-z0-9_]+", status):
+        return 2, "Falta un estado de arranque válido."
+    values = [fields.get(key) for key, _ in STEPS]
+    if not any(values) and status.startswith(("skip_", "invalid_", "fail_")):
+        return 3, f"El arranque se detuvo antes de crear la aplicación ({status})."
+    if any(v not in ("yes", "no") for v in values):
+        return 2, "El registro de arranque está incompleto."
+    if values != sorted(values, reverse=True):
+        return 2, "El registro contiene fases incompatibles."
+    if "no" not in values:
+        if status.startswith(("blocked_", "skip_", "invalid_", "fail_")) or status.endswith("_failed"):
+            return 2, "El estado de bloqueo contradice la ventana presentada."
+        return 0, "Ventana presentada. Inicio de sesión y reproducción sin comprobar."
+    phase = STEPS[values.index("no")][1]
+    result = f"Primera fase pendiente — {phase} ({status})."
+    code = fields.get("dex_jni_status", "")
+    if re.fullmatch(r"-?[0-9]{1,20}", code):
+        result += f" Último resultado JNI registrado {code}."
+    return 3, result
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("log", type=Path)
+    try:
+        with parser.parse_args().log.open(encoding="utf-8", errors="replace") as stream:
+            rc, message = diagnose(stream)
+    except OSError as exc:
+        parser.error(str(exc))
+    print(message)
+    raise SystemExit(rc)
