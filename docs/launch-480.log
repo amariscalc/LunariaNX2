@@ -1,0 +1,47 @@
+dpi=480
+package_mode=apk_7_0_3
+manifest_package=com.apple.android.music
+manifest_version=7.0.3
+launcher_class=com/apple/android/music/common/MainActivity
+launcher_found=yes
+launcher_oncreate_found=yes
+apple_application_found=pass
+load_library_request=c++_shared result=initialized_cxx
+load_library_request=xml2 result=linked_xml
+load_library_request=icudata_sv_apple result=initialized_support
+load_library_request=icuuc_sv_apple result=initialized_support
+load_library_request=icui18n_sv_apple result=initialized_support
+load_library_request=BlocksRuntime result=initialized_support
+load_library_request=dispatch result=initialized_support
+load_library_request=CoreFoundation result=initialized_support
+load_library_request=mediaplatform result=initialized_support
+load_library_request=CoreADI result=initialized_support
+load_library_request=CoreFP result=initialized_support
+load_library_request=CoreLSKD result=initialized_support
+load_library_request=daapkit result=initialized_support
+load_library_request=medialibrarycore result=initialized_support
+load_library_request=androidappmusic result=initialized_support
+application_class_init=returned
+lifecycle=com/apple/android/music/AppleMusicApplication.<init>()V result=returned
+elf_dependency=libFPDIFor3P.so result=initialized
+load_library_request=storeapi result=initialized_support
+package_version_code=1626
+load_library_request=c++_shared result=initialized_cxx
+load_library_request=AMSKit result=initialized_support
+dex_jni_path=directory
+dex_jni_status=-45075
+dex_jni=com/apple/android/music/foothill/javanative/ADIInterface$Companion.ADISetProvisioningPath result=returned
+lifecycle=com/apple/android/music/AppleMusicApplication.onCreate()V result=blocked
+guest_exception_at=H1/a.n(I)V
+apple_startup=blocked_application_oncreate
+apple_detail=R8/b
+apple_transitive_loaded=1
+apple_loads_returned=18
+apple_external_unhandled=0
+apple_oncreate_called=yes
+apple_created=no
+launcher_oncreate_called=no
+launcher_created=no
+window_presented=no
+apple_elf_inspected=17
+apple_elf_missing=0

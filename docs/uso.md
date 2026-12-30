@@ -1,0 +1,65 @@
+# Uso y límites de Lunaria NX2
+
+## Comprobar el arranque en Linux o WSL
+
+Se necesitan Bash, Python 3.10 o posterior, GCC con pthreads, zlib de desarrollo y las herramientas de binutils. Desde la raíz del código usa tu copia local del XAPK.
+
+```bash
+bash tests/check-launch.sh /ruta/apple-music-7-0-3.xapk 320
+bash tests/check-launch.sh /ruta/apple-music-7-0-3.xapk 480
+```
+
+El script crea un directorio temporal, prepara los APK originales, compila el intérprete para el PC y ejecuta el arranque. Devuelve **3** cuando falta alguno de los tres hitos de aplicación, actividad o ventana. La versión actual devuelve 3 en las dos densidades. El programa de diagnóstico marca la ventana como pendiente hasta que exista una vía de presentación real. Un fallo de compilación o de entrada se comunica por separado.
+
+La línea `dex_jni_path=directory` indica que el resultado de convertir una cadena de ruta a bytes corresponde a un directorio del sistema de archivos virtual. Se comprueba sin crear el directorio ni escribir su nombre en el registro. Esta comprobación por sí sola no certifica que un servicio de Android esté disponible ni que la aplicación pueda completar sus operaciones allí.
+
+### Pruebas de regresión
+
+```bash
+bash tests/check-unicode.sh
+bash tests/run-host-tests.sh
+bash tests/run-host-tests.sh /ruta/apple-music-7-0-3.xapk
+ASAN_OPTIONS=detect_leaks=0 SANITIZE=1 bash tests/run-host-tests.sh /ruta/apple-music-7-0-3.xapk
+bash tests/test_apk.sh /ruta/apple-music-7-0-3.xapk
+```
+
+La prueba Unicode recorre los 1.112.064 valores escalares válidos en bloques. La suite también verifica con datos sintéticos los bytes de una ruta con caracteres no ASCII, las longitudes UTF-16, las regiones de cadenas JNI, la liberación de copias y una operación completa de escritura, lectura y eliminación en memoria. Los registros de [Linux](host-validation.log) y [sanitizadores](host-sanitizers.log) incluyen los resultados.
+
+La suite comprueba el estado observado, incluido el punto de parada. Un resultado PASS aquí confirma que se alcanzó ese punto. El script de arranque anterior comprueba el objetivo de abrir la aplicación. La ejecución con sanitizadores excluye la detección de fugas. Los controles, el dispositivo de audio y la pantalla del NRO se simulan en el PC. Las pruebas de sonido reproducen datos sintéticos.
+
+## Preparar el diagnóstico para Switch 2
+
+1. En Windows abre `Lunaria.cmd`, elige **0** y facilita la ruta del XAPK. En Linux o WSL utiliza la primera orden de abajo. Elige un destino nuevo. El preparador valida el perfil local, conserva las firmas y copia el APK base, ARM64 y una sola densidad.
+2. Para compilar ejecuta la segunda orden en Bash. Se requieren devkitA64, libounce y las herramientas de devkitPro, o una imagen local de Docker `ounce-devkit:latest` seleccionable con `OUNCE_IMAGE`. Se necesita zlib para el destino en `$DEVKITPRO/portlibs/switch` o en `ZLIB_ROOT`. Sin zlib, las pruebas básicas siguen disponibles y se bloquea la lectura del paquete.
+3. Tras una compilación correcta, extrae `build/Lunaria-NX2-0.21.0-SD.zip` en la raíz de la SD. Copia también el contenido de `stage/` a esa raíz para situar los APK en `/switch/lunaria-probe/apple/`. El ZIP para SD solo contiene el NRO y los cuatro archivos de prueba propios.
+4. Abre **Lunaria NX2 Probe** en hbmenu. Conserva una copia de `/switch/lunaria-probe/probe.log` antes de reiniciar, ya que cada ejecución reemplaza el registro.
+
+```bash
+python3 minimal.py /ruta/apple-music-7-0-3.xapk stage/switch/lunaria-probe/apple --dpi 320
+bash switch2.sh
+```
+
+La combinación válida usa `com.apple.android.music.apk`, `config.arm64_v8a.apk` y solo uno de `config.xhdpi.apk` o `config.xxhdpi.apk`. El lector comprueba tamaños y CRC, y evita mezclar un conjunto incompleto con archivos sueltos. El preparador de PC comprueba los SHA-256 del perfil. Véanse [el inventario](runtime-profile.json) y [las pruebas de integridad](apk-validation.log).
+
+| Control | Función del diagnóstico |
+| --- | --- |
+| A | Comprobar el mando |
+| R | Mostrar el icono del APK como prueba de imagen |
+| X | Iniciar la prueba de audio estéreo |
+| Y | Pausar o reanudar la prueba |
+| B | Cancelar la prueba |
+| + | Salir |
+
+El modo heredado `preparar-apple-dex.py` analiza archivos sueltos y carece del recorrido completo desde el manifiesto. El asistente conserva las opciones independientes de ADB para quien ya disponga de Ouncarium. La opción predeterminada funciona sin esas herramientas y no se ha incorporado una imagen del sistema.
+
+## Implementación y límites
+
+- `source/ndk_image.c` resuelve símbolos con tablas SysV o GNU y sigue las dependencias conocidas del APK. Separa los constructores ELF de la entrada JNI. `source/ndk_cpu.inc` ejecuta un subconjunto ARM64 con memoria de invitado y límites de pasos. Una importación enlazada puede tener solo parte de la API implementada.
+- `source/app_jni.inc` y `source/java_native.inc` gestionan referencias locales y globales, llamadas DEX, exportaciones JNI y copias de arrays. El puente convierte las cadenas entre UTF-16, UTF-8 y UTF-8 modificado. Algunas operaciones de Java todavía se limitan a ASCII. La compatibilidad con Java, Kotlin y la reflexión es parcial.
+- `source/app_lifecycle.inc` comprueba cada retorno antes de avanzar. Los metadatos de la aplicación proceden del manifiesto. El nivel de compatibilidad elegido para el invitado es API 30. El objetivo del APK es API 36.
+- El sistema de archivos y las preferencias son volátiles. El árbol de archivos se comparte con la capa Bionic. La implementación del ayudante SQLite difiere la apertura, sin motor de base de datos conectado. El planificador cooperativo puede volver a entrar en `run()` tras una espera y no reanuda una pila arbitraria. El soporte de ejecutores y del bucle de mensajes es parcial.
+- Faltan servicios de plataforma, red real para la aplicación y presentación de vistas Android. La prueba de imagen del icono funciona por separado. Quedan pendientes la compilación del NRO y las pruebas físicas con la consola.
+
+## Créditos
+
+Basado en [Lunaria de Yuichiro Nakada](https://github.com/yui0/lunaria). Se conservan sus avisos y la [licencia MPL 2.0](../source/vendor/LICENSE). El destino usa [libounce](https://github.com/ouncebrew/libounce) y el entorno de [ounce-devkit](https://github.com/ouncebrew/ounce-devkit). [Ouncarium](https://github.com/nyathea/ouncarium) figura como referencia para las pruebas opcionales. Proyecto independiente de Apple y Nintendo.

@@ -1,0 +1,9 @@
+/build/
+/stage/
+/switch/lunaria-probe/apple/
+/switch/lunaria-probe/*.nro
+/switch/lunaria-probe/*.log
+*.apk
+*.xapk
+__pycache__/
+/lunaria-*.json

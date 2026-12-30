@@ -1,0 +1,14 @@
+{
+  "version": "0.21.0",
+  "action": "check",
+  "stage": "validate",
+  "login": "untested",
+  "playback": "untested",
+  "profile": "7.0.3-local-4-apks",
+  "selected": [
+    "com.apple.android.music.apk",
+    "config.arm64_v8a.apk",
+    "config.xxhdpi.apk"
+  ],
+  "ok": true
+}
