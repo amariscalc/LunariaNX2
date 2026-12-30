@@ -1,4 +1,4 @@
-"""Lunaria NX2 0.22.0 · Apple Music en Android de Ouncarium."""
+"""Lunaria NX2 0.23.0 · Apple Music en Android de Ouncarium."""
 import argparse
 import hashlib
 import ipaddress
@@ -22,25 +22,41 @@ PROFILE = {
     "config.xxhdpi.apk": "4f81c5d81131e99caadf92da1ff647fb78432c44fd2eabf31eb05a462ad9897e",
 }
 
+PROFILE710 = {
+    "com.apple.android.music.apk": "04663f3d5bdedea2d2f939ee12e5ce8ccf606bcfd1299683020f509992736bd2",
+    "config.arm64_v8a.apk": "b10b5e707543cf5647a111a5e7922eb599b42082964b160d725f736cb6282647",
+    "config.xhdpi.apk": "19364ba17353b1909fe00a3f6bbd947d873a551ebda836fbc736aa78fbb8b68c",
+    "config.xxhdpi.apk": "3b6ed427a85efe6540fa058682f1d1805727ca20f1538dd259497b823aec8dc3",
+}
+
 def prepare(source, folder):
     with zipfile.ZipFile(source) as bundle:
-        if sorted(bundle.namelist()) != sorted(PROFILE):
-            raise ValueError("Se necesita el XAPK de cuatro componentes de la prueba 7.0.3.")
-        for name, digest in PROFILE.items():
+        names = bundle.namelist()
+        if len(set(names)) != len(names):
+            raise ValueError("Componentes duplicados.")
+        modern = "base.apk" in names
+        mapping = {n: ("base.apk" if n == BASE else "split_" + n) if modern else n for n in PROFILE}
+        if (not modern and set(names) != set(PROFILE)) or not set(mapping.values()).issubset(names):
+            raise ValueError("Se necesita el APKM 7.1.0 o XAPK 7.0.3 con ARM64 y ambas densidades.")
+        profile = PROFILE710 if modern else PROFILE
+        for name, digest in profile.items():
+            member = mapping[name]
             dest = folder / name
             sha = hashlib.sha256()
-            if bundle.getinfo(name).file_size > 100_000_000:
+            if bundle.getinfo(member).file_size > 100_000_000:
                 raise ValueError("Tamaño fuera del perfil.")
-            with bundle.open(name) as src, dest.open("xb") as out:
+            with bundle.open(member) as src, dest.open("xb") as out:
                 for block in iter(lambda: src.read(524288), b""):
                     sha.update(block)
                     out.write(block)
             if sha.hexdigest() != digest:
-                raise ValueError("No coincide con el perfil local 7.0.3: " + name)
+                raise ValueError("No coincide con el perfil local: " + name)
             with zipfile.ZipFile(dest) as apk:
                 apk.getinfo("AndroidManifest.xml")
                 if name == ARM:
                     apk.getinfo("lib/arm64-v8a/libCoreADI.so")
+
+    return profile
 
 def select(dpi):
     if not 72 <= dpi <= 1200:
@@ -87,8 +103,8 @@ class Adb:
 def run(args, report, folder):
     if args.xapk:
         report["stage"] = "validate"
-        prepare(args.xapk, folder)
-        report["profile"] = "7.0.3-local-4-apks"
+        profile = prepare(args.xapk, folder)
+        report["profile"] = "7.1.0-local-4-apks" if profile == PROFILE710 else "7.0.3-local-4-apks"
         if args.action == "check":
             report["selected"] = select(args.dpi)
             return
@@ -106,6 +122,9 @@ def run(args, report, folder):
     api = int(shell("getprop", "ro.build.version.sdk"))
     report["android_api"] = api
     if args.action == "install":
+        minimum = 32 if profile == PROFILE710 else 30
+        if api < minimum:
+            raise ValueError(f"El paquete necesita Android API {minimum} o superior.")
         report["stage"] = "density"
         values = re.findall(r"density:\s*(\d+)", shell("wm", "density"), re.I)
         dpi = args.dpi or (int(values[-1]) if values else 0)
@@ -149,7 +168,7 @@ def main(argv=None):
         p.add_argument("--report", type=Path, help="Nuevo JSON, sin sobrescribir archivos")
     args = parser.parse_args(argv)
     args.xapk = getattr(args, "xapk", None)
-    report = dict(version="0.22.0", action=args.action, stage="init", login="untested", playback="untested")
+    report = dict(version="0.23.0", action=args.action, stage="init", login="untested", playback="untested")
     try:
         with tempfile.TemporaryDirectory(prefix="lunaria-") as tmp:
             run(args, report, Path(tmp))

@@ -5,28 +5,29 @@
   "files": [
     {
       "name": "com.apple.android.music.apk",
-      "sha256": "d56b8cfbda542474e77bdc3d7f7a037714e143a27107123fda824ab352541518",
-      "bytes": 79574792
+      "sha256": "04663f3d5bdedea2d2f939ee12e5ce8ccf606bcfd1299683020f509992736bd2",
+      "bytes": 79680761
     },
     {
       "name": "config.arm64_v8a.apk",
-      "sha256": "ca704a7049fbb0410f392500608350cd2e7fac1417b409974b6cbc3d0e5d01dd",
-      "bytes": 39074069
+      "sha256": "b10b5e707543cf5647a111a5e7922eb599b42082964b160d725f736cb6282647",
+      "bytes": 39385166
     },
     {
       "name": "config.xhdpi.apk",
-      "sha256": "5e51fbce9d562214c1d945279f17995214c437d24c7edb98a101290d44704184",
-      "bytes": 443214
+      "sha256": "19364ba17353b1909fe00a3f6bbd947d873a551ebda836fbc736aa78fbb8b68c",
+      "bytes": 349773
     }
   ],
-  "apk_bytes": 119092075,
+  "apk_bytes": 119415700,
   "dex": [
     "classes.dex",
     "classes2.dex",
     "classes3.dex",
-    "classes4.dex"
+    "classes4.dex",
+    "classes5.dex"
   ],
-  "android_type_count": 1018,
+  "android_type_count": 1019,
   "example_types": [
     "android.app.Activity",
     "android.app.Application",

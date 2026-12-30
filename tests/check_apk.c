@@ -16,7 +16,9 @@ int main(int argc, char **argv)
     assert(manifest && manifest_parse(manifest->data,manifest->length,&info));
     assert(!strcmp(info.activity,"com/apple/android/music/common/MainActivity"));
     assert(!strcmp(info.application,"com/apple/android/music/AppleMusicApplication"));
-    assert(info.min_sdk==30 && info.target_sdk==36 && info.version_code==1626);
+    bool modern=!strcmp(argv[1],"apk_7_1_0");
+    unsigned dex_count=modern?5:4;
+    assert(info.min_sdk==(modern?32u:30u) && info.target_sdk==36 && info.version_code==(modern?1635u:1626u));
     assert(!manifest_parse(manifest->data,manifest->length-1,&info));
     memset(manifest->data+12,0xff,4);
     assert(!manifest_parse(manifest->data,manifest->length,&info));
@@ -34,17 +36,17 @@ int main(int argc, char **argv)
     }
     free(icon.pixels);
     assert(!app_open(ROOT "apple/../fixture.dex"));
-    assert(!app_open(ROOT "apple/classes5.dex"));
-    for (unsigned i=0;i<29;i++) {
+    assert(app_exists(ROOT "apple/classes5.dex")==modern);
+    for (unsigned i=0;i<25+dex_count;i++) {
         char path[256];
         if (!i) strcpy(path,ROOT "apple/classes.dex");
-        else if (i<4) snprintf(path,sizeof path,ROOT "apple/classes%u.dex",i+1);
-        else snprintf(path,sizeof path,ROOT "apple/lib/arm64-v8a/%s",apk_library(i-4));
+        else if (i<dex_count) snprintf(path,sizeof path,ROOT "apple/classes%u.dex",i+1);
+        else snprintf(path,sizeof path,ROOT "apple/lib/arm64-v8a/%s",apk_library(i-dex_count));
         AppFile *file=app_open(path);
         assert(file);
         char magic[4];
         assert(app_read(magic,1,4,file)==4);
-        assert(!memcmp(magic,i<4?"dex\n":"\177ELF",4));
+        assert(!memcmp(magic,i<dex_count?"dex\n":"\177ELF",4));
         assert(app_seek(file,-1,SEEK_SET)!=0);
         assert(app_seek(file,0,SEEK_END)==0);
         assert(!app_read(magic,1,1,file));

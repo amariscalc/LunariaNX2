@@ -10,7 +10,7 @@ cc "${flags[@]}" -DLUNARIA_ZLIB -lz -o check
 cc "${flags[@]}" -o noz
 ./check loose
 python3 "$root/minimal.py" "$xapk" apple --dpi 480
-./check apk_7_0_3
+if grep -q classes5.dex apple/profile.json; then ./check apk_7_1_0; else ./check apk_7_0_3; fi
 ./noz requires_zlib
 mv apple/config.xxhdpi.apk density
 echo 'invalid fallback' > apple/classes.dex

@@ -12,6 +12,11 @@
 typedef struct { const char *name; unsigned size,crc; } Archive;
 typedef struct { const char *path; unsigned archive,offset,packed,size,method,crc; } Entry;
 #include "apk_index.inc"
+#include "apk_index710.inc"
+static const Archive *selected=archives;
+static const Entry *resources=entries;
+static unsigned resource_count=COUNT(entries);
+_Static_assert(COUNT(archives)==COUNT(archives710),"profile layout mismatch");
 
 static const char *mode;
 static bool active;
@@ -19,7 +24,7 @@ static unsigned density;
 static FILE *archive_open(unsigned i)
 {
     char path[256];
-    snprintf(path,sizeof path,APP "%s",archives[i].name);
+    snprintf(path,sizeof path,APP "%s",selected[i].name);
     return fopen(path,"rb");
 }
 
@@ -29,7 +34,7 @@ static bool verify(unsigned i)
     FILE *f=archive_open(i);
     if (!f) return false;
     unsigned char *buf=malloc(65536);
-    unsigned left=archives[i].size;
+    unsigned left=selected[i].size;
     uLong crc=0;
     while (buf && left) {
         size_t n=left>65536?65536:left;
@@ -37,7 +42,7 @@ static bool verify(unsigned i)
         crc=crc32(crc,buf,n);
         left-=n;
     }
-    bool ok=!left && getc(f)==EOF && !ferror(f) && crc==archives[i].crc;
+    bool ok=!left && getc(f)==EOF && !ferror(f) && crc==selected[i].crc;
     free(buf);
     fclose(f);
     return ok;
@@ -58,11 +63,17 @@ const char *apk_mode(void)
 #ifndef LUNARIA_ZLIB
     return mode="requires_zlib";
 #else
-    for (unsigned i=0;i<COUNT(archives);i++)
+    if (!verify(0)) {
+        selected=archives710;
+        if (!verify(0)) return mode="profile_mismatch";
+        resources=entries710;
+        resource_count=COUNT(entries710);
+    }
+    for (unsigned i=1;i<COUNT(archives);i++)
         if (present[i] && !verify(i)) return mode="profile_mismatch";
     density=present[2]?2:3;
     active=true;
-    return mode="apk_7_0_3";
+    return mode=selected==archives710?"apk_7_1_0":"apk_7_0_3";
 #endif
 }
 
@@ -70,17 +81,17 @@ bool apk_active(void) { apk_mode(); return active; }
 
 const char *apk_library(unsigned index)
 {
-    for (unsigned i=0;i<COUNT(entries);i++)
-        if (entries[i].archive==1 && index--==0)
-            return strrchr(entries[i].path,'/')+1;
+    for (unsigned i=0;i<resource_count;i++)
+        if (resources[i].archive==1 && index--==0)
+            return strrchr(resources[i].path,'/')+1;
     return NULL;
 }
 
 static const Entry *lookup(const char *path)
 {
     if (!apk_active()) return NULL;
-    for (unsigned i=0;i<COUNT(entries);i++)
-        if ((entries[i].archive<2 || entries[i].archive==density) && !strcmp(path+sizeof(APP)-1,entries[i].path)) return &entries[i];
+    for (unsigned i=0;i<resource_count;i++)
+        if ((resources[i].archive<2 || resources[i].archive==density) && !strcmp(path+sizeof(APP)-1,resources[i].path)) return &resources[i];
     return NULL;
 }
 

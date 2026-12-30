@@ -751,6 +751,10 @@ struct dvm_class *(dvm__class_by_desc)(struct dvm *vm, const char *desc)
     {"Ljava/lang/Error;","Ljava/lang/Throwable;"},
     {"Ljava/lang/Exception;","Ljava/lang/Throwable;"},
     {"Ljava/lang/RuntimeException;","Ljava/lang/Exception;"},
+    {"Ljava/lang/UnsupportedOperationException;","Ljava/lang/RuntimeException;"},
+    {"Ljava/lang/ReflectiveOperationException;","Ljava/lang/Exception;"},
+    {"Ljava/lang/NoSuchFieldException;","Ljava/lang/ReflectiveOperationException;"},
+    {"Ljava/lang/NoSuchMethodException;","Ljava/lang/ReflectiveOperationException;"},
     {"Ljava/io/FileInputStream;","Ljava/io/InputStream;"},
     {"Ljava/io/FileOutputStream;","Ljava/io/OutputStream;"},
     {"Ljava/io/IOException;","Ljava/lang/Exception;"},
@@ -834,6 +838,16 @@ struct dvm_class *(dvm__class_by_desc)(struct dvm *vm, const char *desc)
       }
       break;
     }
+  /* Guest-only class mirror. No host memory or addresses are exposed. */
+  if (!strcmp(desc,"Lsun/misc/Unsafe;")) {
+    c->sfields=calloc(1,sizeof *c->sfields);
+    c->sslots=calloc(1,sizeof *c->sslots);
+    if (c->sfields && c->sslots) {
+      *c->sfields=(struct dvm_field){.cls=c,.type=c->desc,.name="theUnsafe",.access=0x1a,.kind='L',.width=1};
+      c->nsfields=c->nsslots=1;
+      c->sslots[0].l=dvm_new_object(vm,c);
+    }
+  }
   return c;
 }
 

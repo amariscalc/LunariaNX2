@@ -63,7 +63,9 @@ static void sync_test(void)
     assert(C(pthread_mutex_trylock,500)==16);
     WAIT(pthread_mutex_lock,500);
     assert(android_select(s,1));
+    assert(!C(pthread_cond_init,600,0));
     WAIT(pthread_cond_wait,600,500);
+    assert(C(pthread_cond_init,600,0)==16);
     assert(android_select(s,2) && !C(pthread_mutex_lock,500));
     assert(!C(pthread_cond_signal,600) && !C(pthread_mutex_unlock,500));
     assert(android_select(s,1) && !C(pthread_cond_wait,600,500));
@@ -140,6 +142,8 @@ static void text_test(void)
     assert(!C(strerror_r,2,3700,100) && mem[3700]);
     put(4000+20,126);
     assert(C(strftime_l,3900,32,S(3950,"%Y"),4000,0)==4 && EQ(3900,"2026"));
+    assert(C(strftime,3900,32,S(3950,"%Y"),4000)==4 && EQ(3900,"2026"));
+    assert(!C(strftime,3900,4,3950,4000));
     put(4100,S(4200,"a\xc3\xb1"));
     assert(C(mbsnrtowcs,4300,4100,2,10,0)==1 && read64(4100)==4202);
     assert(C(mbsrtowcs,4304,4100,10,0)==1 && !read64(4100));
@@ -216,8 +220,8 @@ int main(void)
     assert(!strcmp(canonical,"/tmp/demo"));
     call("abort",(U[3]){0},3,false);
     assert(android_stopped(b.runtime));
-    assert(seen[135] && !seen[136]);
+    assert(seen[137] && !seen[138]);
     android_destroy(b.runtime);
     bionic_heap_clear(&heap);
-    puts("PASS 136 distinct guest bindings, including __sF data and libdl callback");
+    puts("PASS 138 distinct guest bindings, including __sF data and libdl callback");
 }

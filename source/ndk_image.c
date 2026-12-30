@@ -20,7 +20,7 @@ struct NdkImage {
     bool xml,jni,unresolved,onload_done;
     unsigned support;
     struct NdkImage *dependencies[SUPPORT_MAX+2];
-    uint64_t symtab,strtab,strsz;
+    uint64_t symtab,strtab,strsz,versym,verdef,verdef_count;
     uint32_t symbols,*index;
     uint64_t init_array,init_count,init;
     struct GuestCPU *cpu;
@@ -131,7 +131,32 @@ static unsigned bucket(const char *s)
     while (*s) v=v*31+(unsigned char)*s++;
     return v%BUCKETS;
 }
-static uint64_t exported(NdkImage *im,const char *wanted,int64_t add)
+/* Resolve versioned references only against the requested provider's own
+ * definitions. Version indexes are local to each ELF image. */
+static bool defines_version(struct context *ctx,unsigned index,const char *wanted)
+{
+    NdkImage *im=ctx->im;
+    uint16_t key;
+    uint64_t pos=im->verdef;
+    if (!im->versym || !pos || im->verdef_count>MAX_VERSIONS ||
+        !read_table(im,im->versym+2ull*index,&key,sizeof key)) return false;
+    key&=0x7fff;
+    if (key<2) return false;
+    for (unsigned i=0;i<im->verdef_count;i++) {
+        Elf64_Verdef def;
+        if (!read_table(im,pos,&def,sizeof def) || def.vd_version!=1 || !def.vd_cnt) return false;
+        if (def.vd_ndx==key) {
+            Elf64_Verdaux aux;
+            if (def.vd_aux<sizeof def || !read_table(im,pos+def.vd_aux,&aux,sizeof aux)) return false;
+            const char *name=label(ctx,aux.vda_name);
+            return name && !strcmp(name,wanted);
+        }
+        if (def.vd_next<sizeof def) break;
+        pos+=def.vd_next;
+    }
+    return false;
+}
+static uint64_t find_export(NdkImage *im,const char *wanted,int64_t add,const char *version)
 {
     if (!im || !im->symbols) return 0;
     struct context ctx={.im=im,.strtab=im->strtab,.strsz=im->strsz};
@@ -154,10 +179,16 @@ static uint64_t exported(NdkImage *im,const char *wanted,int64_t add)
         if (!read_table(im,im->symtab+i*sizeof symbol,&symbol,sizeof symbol)) return 0;
         const char *name=label(&ctx,symbol.st_name);
         if (!name || strcmp(wanted,name)) continue;
+        if (version && !defines_version(&ctx,i,version)) continue;
         if (!segment(im,symbol.st_value,1)) return 0;
         return im->bias+symbol.st_value+(uint64_t)add;
     }
     return 0;
+}
+
+static uint64_t exported(NdkImage *im,const char *wanted,int64_t add)
+{
+    return find_export(im,wanted,add,NULL);
 }
 
 static bool import_symbol(struct context *ctx,uint32_t index,const Elf64_Sym *s,
@@ -189,6 +220,14 @@ static bool import_symbol(struct context *ctx,uint32_t index,const Elf64_Sym *s,
     if (im->support>=6 && !strcmp(lib,"libxml2.so") && !strncmp(version,"LIBXML2_",8))
         code=exported(im->dependencies[6],name,rel->r_addend);
     if (im->support>=6 && !strcmp(lib,"-") && !code) code=bionic_lookup("libz.so","-",name);
+    if (im->support && !code && ver>1) {
+        unsigned provider=ndk_support_index(lib);
+        for (unsigned i=0;provider && i<SUPPORT_MAX+2 && !code;i++) {
+            NdkImage *dep=im->dependencies[i];
+            if (dep && dep->support==provider)
+                code=find_export(dep,name,rel->r_addend,version);
+        }
+    }
     if (im->support && !strcmp(lib,"-")) {
         for (unsigned i=0;i<SUPPORT_MAX+2 && !code;i++)
             code=exported(im->dependencies[i],name,rel->r_addend);
@@ -339,7 +378,9 @@ static bool dynamic(struct context *ctx,const Elf64_Phdr *dyn)
          * separate models. Never present those as a complete RELA result. */
         switch (d.d_tag) {
             case 0x6ffffef5: gnu=x;break;
-            case DT_VERSYM: ctx->versym=x; break;
+            case DT_VERSYM: im->versym=ctx->versym=x; break;
+            case DT_VERDEF: im->verdef=x; break;
+            case DT_VERDEFNUM: im->verdef_count=x; break;
             case DT_VERNEED: vn=x; break;
             case DT_VERNEEDNUM: vn_count=x; break;
             case DT_REL: case DT_RELSZ: case DT_TEXTREL:

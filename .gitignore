@@ -7,3 +7,4 @@
 *.xapk
 __pycache__/
 /lunaria-*.json
+*.apkm

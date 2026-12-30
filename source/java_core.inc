@@ -321,8 +321,15 @@ static bool java_core(struct startup_trace *trace,struct dvm *vm,const char *cls
 static bool java_static(void *user,struct dvm *vm,const char *cls,const char *field,const char *type,union dvm_value *out)
 {
     struct startup_trace *t=user;
+    if (!strcmp(cls,"java/util/Locale") && !strcmp(type,"Ljava/util/Locale;") && !strcmp(field,"ROOT")) {
+        if (!t->locale_root) {
+            t->locale_root=dvm_new_object(vm,dvm_find_class_or_external(vm,cls));
+            if (t->locale_root) dvm_pin(vm,t->locale_root);
+        }
+        out->l=t->locale_root;return out->l!=0;
+    }
     if (!strcmp(cls,"android/os/Build$VERSION") && !strcmp(field,"SDK_INT") && !strcmp(type,"I")) {
-        out->i=30;return true; /* guest compatibility level, API coverage remains partial */
+        out->i=t && t->launch && t->launch->min_sdk==32?32:30;return true; /* guest compatibility level, API coverage remains partial */
     }
     if (!strcmp(cls,"java/util/concurrent/TimeUnit") && !strcmp(type,"Ljava/util/concurrent/TimeUnit;")) {
         static const char *names[]={"NANOSECONDS","MICROSECONDS","MILLISECONDS","SECONDS","MINUTES","HOURS","DAYS"};

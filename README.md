@@ -1,16 +1,17 @@
-# Lunaria NX2 0.22.0
+# Lunaria NX2 0.23.0
 
-**Apple Music aún no abre su ventana.** El APK original 7.0.3 llega a `AppleMusicApplication.onCreate()` en Linux x86-64. La prueba funciona sin instalar Android ni Ouncarium.
+**Apple Music 7.1.0 (1635) llega a `AppleMusicApplication.onCreate()` en Linux x86-64. La ventana aún no se abre.** La prueba usa los APK originales sin instalar Android ni Ouncarium.
 
 | Componente | Estado actual |
 | --- | --- |
+| Paquete | APK base con cinco DEX, módulo ARM64 y una densidad. También se admite el XAPK 7.0.3 |
 | Carga nativa | 18 solicitudes completadas, 17 bibliotecas directas y una dependencia indirecta |
-| Inicialización | 112 constructores ELF y seis llamadas a `JNI_OnLoad` completadas |
-| Archivos virtuales | Java y Bionic comparten archivos en memoria. Probados los directorios privados por aplicación y el reemplazo de archivos abiertos. Sin persistencia en la SD |
+| Inicialización | 113 constructores ELF y seis llamadas a `JNI_OnLoad` completadas en 7.1.0 |
 | Aplicación | Constructor completado. `onCreate()` se interrumpe antes de crear `MainActivity` |
+| Interfaz | Falta la presentación de vistas Android |
 | Switch 2 | NRO pendiente de compilación y prueba física |
 | Cuenta y reproducción | Sin verificar |
 
-**Bloqueo de arranque**
+En las pruebas a [320 dpi](docs/launch-320.log) y [480 dpi](docs/launch-480.log), `ADISetProvisioningPath` devuelve `-45075` y la aplicación lanza `qe8` en `vk1.e(I)V`. La ruta corresponde a un directorio virtual. La causa del error sigue sin confirmar.
 
-En las pruebas a [320 dpi](docs/launch-320.log) y [480 dpi](docs/launch-480.log), la ruta que recibe JNI corresponde a un directorio del sistema virtual. La llamada `ADISetProvisioningPath` devuelve `-45075` y la aplicación lanza `R8/b` en `H1/a.n(I)V`. La causa sigue sin confirmar.
+[Pruebas reproducibles y límites de la implementación](docs/uso.md)

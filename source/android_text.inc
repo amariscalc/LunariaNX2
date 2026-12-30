@@ -162,7 +162,7 @@ static bool text_ops(PARAMS)
         if (z && (!store_bytes(b,y,msg,n<z?n:z-1) || !store_bytes(b,y+(n<z?n:z-1),"",1))) return false;
         RET(n>=z?34:0);
     }
-    case OP_strftime_l: {
+    case OP_strftime: case OP_strftime_l: {
         NEED(4);
         char format[256],out[1024];int32_t d[9];
         if (!getstr(b,z,format,sizeof format) || !load_bytes(b,a[3],d,sizeof d)) return false;

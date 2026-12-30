@@ -1,0 +1,296 @@
+{
+  "schema": 1,
+  "launchable": false,
+  "dpi": 320,
+  "files": [
+    {
+      "name": "com.apple.android.music.apk",
+      "sha256": "d56b8cfbda542474e77bdc3d7f7a037714e143a27107123fda824ab352541518",
+      "bytes": 79574792
+    },
+    {
+      "name": "config.arm64_v8a.apk",
+      "sha256": "ca704a7049fbb0410f392500608350cd2e7fac1417b409974b6cbc3d0e5d01dd",
+      "bytes": 39074069
+    },
+    {
+      "name": "config.xhdpi.apk",
+      "sha256": "5e51fbce9d562214c1d945279f17995214c437d24c7edb98a101290d44704184",
+      "bytes": 443214
+    }
+  ],
+  "apk_bytes": 119092075,
+  "dex": [
+    "classes.dex",
+    "classes2.dex",
+    "classes3.dex",
+    "classes4.dex"
+  ],
+  "android_type_count": 1018,
+  "example_types": [
+    "android.app.Activity",
+    "android.app.Application",
+    "android.content.pm.PackageManager",
+    "android.media.AudioTrack",
+    "android.media.MediaCodec",
+    "android.os.Binder",
+    "android.view.Surface",
+    "android.webkit.WebView"
+  ],
+  "root": "libandroidappmusic.so",
+  "linked_from_root": [
+    "libBlocksRuntime.so",
+    "libCoreADI.so",
+    "libCoreFP.so",
+    "libCoreFoundation.so",
+    "libCoreLSKD.so",
+    "libandroidappmusic.so",
+    "libc++_shared.so",
+    "libdaapkit.so",
+    "libdispatch.so",
+    "libicudata_sv_apple.so",
+    "libicui18n_sv_apple.so",
+    "libicuuc_sv_apple.so",
+    "libmedialibrarycore.so",
+    "libmediaplatform.so",
+    "libxml2.so"
+  ],
+  "external_from_root": [
+    "libOpenSLES.so",
+    "libandroid.so",
+    "libc.so",
+    "libdl.so",
+    "liblog.so",
+    "libm.so",
+    "libstdc++.so",
+    "libz.so"
+  ],
+  "other_libraries": [
+    "libAMSKit.so",
+    "libFPDIFor3P.so",
+    "libandroidx.graphics.path.so",
+    "libcrashlytics-common.so",
+    "libcrashlytics-handler.so",
+    "libcrashlytics-trampoline.so",
+    "libcrashlytics.so",
+    "libdatastore_shared_counter.so",
+    "librenderscript-toolkit.so",
+    "libstoreapi.so"
+  ],
+  "external_all": [
+    "libOpenSLES.so",
+    "libandroid.so",
+    "libc.so",
+    "libdl.so",
+    "libjnigraphics.so",
+    "liblog.so",
+    "libm.so",
+    "libstdc++.so",
+    "libz.so"
+  ],
+  "needed": {
+    "libAMSKit.so": [
+      "liblog.so",
+      "libz.so",
+      "libdl.so",
+      "libm.so",
+      "libc++_shared.so",
+      "libc.so"
+    ],
+    "libBlocksRuntime.so": [
+      "libm.so",
+      "libdl.so",
+      "libc.so"
+    ],
+    "libCoreADI.so": [
+      "libdl.so",
+      "libc.so"
+    ],
+    "libCoreFP.so": [
+      "libz.so",
+      "libm.so",
+      "libstdc++.so",
+      "liblog.so",
+      "libdl.so",
+      "libc.so"
+    ],
+    "libCoreFoundation.so": [
+      "libicudata_sv_apple.so",
+      "libicuuc_sv_apple.so",
+      "libicui18n_sv_apple.so",
+      "libandroid.so",
+      "libxml2.so",
+      "libBlocksRuntime.so",
+      "libz.so",
+      "libc++_shared.so",
+      "liblog.so",
+      "libdl.so",
+      "libm.so",
+      "libdispatch.so",
+      "libc.so"
+    ],
+    "libCoreLSKD.so": [
+      "libz.so",
+      "libm.so",
+      "libstdc++.so",
+      "liblog.so",
+      "libdl.so",
+      "libc.so"
+    ],
+    "libFPDIFor3P.so": [
+      "libc.so",
+      "libz.so",
+      "libm.so",
+      "libstdc++.so",
+      "liblog.so",
+      "libdl.so"
+    ],
+    "libandroidappmusic.so": [
+      "libCoreFoundation.so",
+      "libdispatch.so",
+      "libBlocksRuntime.so",
+      "libicuuc_sv_apple.so",
+      "libicui18n_sv_apple.so",
+      "libicudata_sv_apple.so",
+      "libxml2.so",
+      "libmediaplatform.so",
+      "libCoreFP.so",
+      "libCoreADI.so",
+      "libCoreLSKD.so",
+      "libdaapkit.so",
+      "libmedialibrarycore.so",
+      "libandroid.so",
+      "liblog.so",
+      "libOpenSLES.so",
+      "libz.so",
+      "libm.so",
+      "libc++_shared.so",
+      "libdl.so",
+      "libc.so"
+    ],
+    "libandroidx.graphics.path.so": [
+      "libm.so",
+      "libdl.so",
+      "libc.so"
+    ],
+    "libc++_shared.so": [
+      "libc.so",
+      "libm.so",
+      "libdl.so"
+    ],
+    "libcrashlytics-common.so": [
+      "liblog.so",
+      "libz.so",
+      "libdl.so",
+      "libc.so",
+      "libm.so"
+    ],
+    "libcrashlytics-handler.so": [
+      "liblog.so",
+      "libz.so",
+      "libc.so",
+      "libm.so",
+      "libdl.so"
+    ],
+    "libcrashlytics-trampoline.so": [
+      "liblog.so",
+      "libc.so",
+      "libm.so",
+      "libdl.so"
+    ],
+    "libcrashlytics.so": [
+      "liblog.so",
+      "libc.so",
+      "libm.so",
+      "libdl.so"
+    ],
+    "libdaapkit.so": [
+      "libdl.so",
+      "liblog.so",
+      "libz.so",
+      "libandroid.so",
+      "libc.so",
+      "libm.so",
+      "libc++_shared.so"
+    ],
+    "libdatastore_shared_counter.so": [
+      "libm.so",
+      "libdl.so",
+      "libc.so"
+    ],
+    "libdispatch.so": [
+      "libBlocksRuntime.so",
+      "libm.so",
+      "libdl.so",
+      "libc.so"
+    ],
+    "libicudata_sv_apple.so": [
+      "libc.so"
+    ],
+    "libicui18n_sv_apple.so": [
+      "libc.so",
+      "libicuuc_sv_apple.so",
+      "libicudata_sv_apple.so",
+      "libm.so",
+      "libc++_shared.so",
+      "libdl.so"
+    ],
+    "libicuuc_sv_apple.so": [
+      "libc.so",
+      "libicudata_sv_apple.so",
+      "libm.so",
+      "libc++_shared.so",
+      "libdl.so"
+    ],
+    "libmedialibrarycore.so": [
+      "libmediaplatform.so",
+      "libdaapkit.so",
+      "libCoreFoundation.so",
+      "libdl.so",
+      "liblog.so",
+      "libz.so",
+      "libandroid.so",
+      "libc.so",
+      "libm.so",
+      "libc++_shared.so"
+    ],
+    "libmediaplatform.so": [
+      "libCoreFoundation.so",
+      "libicui18n_sv_apple.so",
+      "libicuuc_sv_apple.so",
+      "libicudata_sv_apple.so",
+      "libdispatch.so",
+      "libxml2.so",
+      "libdl.so",
+      "liblog.so",
+      "libz.so",
+      "libandroid.so",
+      "libc.so",
+      "libm.so",
+      "libc++_shared.so"
+    ],
+    "librenderscript-toolkit.so": [
+      "libjnigraphics.so",
+      "liblog.so",
+      "libdl.so",
+      "libm.so",
+      "libc.so"
+    ],
+    "libstoreapi.so": [
+      "libCoreFP.so",
+      "libCoreADI.so",
+      "libCoreLSKD.so",
+      "libFPDIFor3P.so",
+      "liblog.so",
+      "libm.so",
+      "libdl.so",
+      "libc.so"
+    ],
+    "libxml2.so": [
+      "libz.so",
+      "libm.so",
+      "libc.so",
+      "libdl.so"
+    ]
+  }
+}

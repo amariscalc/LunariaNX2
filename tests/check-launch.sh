@@ -2,7 +2,7 @@
 # Run only the local APK probe. Exit 3 means the app has not shown a window.
 set -euo pipefail
 export LC_ALL=C PYTHONUTF8=1
-if (( $# < 1 || $# > 2 )); then echo 'Usage: bash tests/check-launch.sh apple-music.xapk [320|480]' >&2; exit 2; fi
+if (( $# < 1 || $# > 2 )); then echo 'Usage: bash tests/check-launch.sh AppleMusic.apkm [320|480]' >&2; exit 2; fi
 root="$(cd "$(dirname "$0")/.." && pwd)"
 xapk="$(realpath "$1")"
 work="$(mktemp -d)"
@@ -24,5 +24,5 @@ cc -std=gnu11 -DLUNARIA_ZLIB -O1 -Wno-override-init -I. -Ivendor -I"$work" -Icom
 cd "$work"
 ./vm --startup > boot.log
 echo "dpi=${2:-320}"
-grep -E '^(manifest_package|manifest_version|package_mode|package_version_code|load_library_request|application_class_init|lifecycle|dex_jni_path|dex_jni_status|dex_jni|guest_exception_at|first_external_failure|elf_dependency|apple_[a-z_]+|launcher_[a-z_]+|window_presented)=' boot.log | grep -v '^load_library_request=nx2probe'
+grep -E '^(manifest_package|manifest_version|min_sdk|target_sdk|package_mode|package_version_code|load_library_request|application_class_init|lifecycle|dex_jni_path|dex_jni_status|dex_jni|guest_exception_at|first_external_failure|elf_dependency|apple_[a-z_]+|launcher_[a-z_]+|window_presented)=' boot.log | grep -v '^load_library_request=nx2probe'
 python3 "$root/diagnose.py" boot.log >&2

@@ -96,6 +96,11 @@ static bool threads(PARAMS)
         *r=0;
         return store_bytes(b,x,&v,4) && ok;
     }
+    if (op==OP_pthread_cond_init) {
+        if (!x || y) RET(22); /* Default process-private clock only. */
+        for (unsigned i=0;i<THREADS;i++) if (s->t[i].cond==x) RET(16);
+        *r=0;return store_bytes(b,x,(Byte[48]){0},48);
+    }
     if (op<=OP_pthread_cond_signal) {
         for (unsigned i=0;i<THREADS;i++) if (s->t[i].cond==x && !s->t[i].signaled) {
             if (op==OP_pthread_cond_destroy) RET(16);

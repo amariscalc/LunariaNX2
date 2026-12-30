@@ -1,8 +1,11 @@
 dpi=480
-package_mode=apk_7_0_3
+package_mode=apk_7_1_0
 manifest_package=com.apple.android.music
-manifest_version=7.0.3
+manifest_version=7.1.0
+min_sdk=32
+target_sdk=36
 launcher_class=com/apple/android/music/common/MainActivity
+apple_dex_count=5
 launcher_found=yes
 launcher_oncreate_found=yes
 apple_application_found=pass
@@ -25,16 +28,16 @@ application_class_init=returned
 lifecycle=com/apple/android/music/AppleMusicApplication.<init>()V result=returned
 elf_dependency=libFPDIFor3P.so result=initialized
 load_library_request=storeapi result=initialized_support
-package_version_code=1626
+package_version_code=1635
 load_library_request=c++_shared result=initialized_cxx
 load_library_request=AMSKit result=initialized_support
 dex_jni_path=directory
 dex_jni_status=-45075
 dex_jni=com/apple/android/music/foothill/javanative/ADIInterface$Companion.ADISetProvisioningPath result=returned
 lifecycle=com/apple/android/music/AppleMusicApplication.onCreate()V result=blocked
-guest_exception_at=H1/a.n(I)V
+guest_exception_at=vk1.e(I)V
 apple_startup=blocked_application_oncreate
-apple_detail=R8/b
+apple_detail=qe8
 apple_transitive_loaded=1
 apple_loads_returned=18
 apple_external_unhandled=0

@@ -98,6 +98,7 @@ bool manifest_parse(Bytes data,size_t length,LaunchInfo *out)
             }
         }
     }
-    return !depth && !strcmp(out->package,"com.apple.android.music") && !strcmp(out->version,"7.0.3") &&
+    return !depth && !strcmp(out->package,"com.apple.android.music") && ((!strcmp(out->version,"7.0.3") && out->version_code==1626) ||
+            (!strcmp(out->version,"7.1.0") && out->version_code==1635)) &&
            qualify(out->application,out->package) && qualify(out->activity,out->package);
 }

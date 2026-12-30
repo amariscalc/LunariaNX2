@@ -81,7 +81,7 @@ bool probe_elf(const char *path, FILE *log);
 struct startup_trace {
     AppJNI *jni;
     dvm_ref streams[2],application,base,activity;
-    dvm_ref booleans[2],runtime,units[7];
+    dvm_ref booleans[2],runtime,units[7],locale_root;
     const LaunchInfo *launch;dvm_ref manager,app_info,package_info;
     struct {dvm_ref name,ref;} prefs[32];
     bool oncreate,created,activity_called,activity_created;
@@ -403,7 +403,7 @@ void probe_android_inventory(FILE *log)
 void probe_apple_startup(FILE *log)
 {
     const char *paths[] = {ROOT "apple/classes.dex", ROOT "apple/classes2.dex",
-                           ROOT "apple/classes3.dex", ROOT "apple/classes4.dex"};
+                           ROOT "apple/classes3.dex", ROOT "apple/classes4.dex", ROOT "apple/classes5.dex"};
     if (log) fprintf(log,"package_mode=%s\n",apk_mode());
     if (!app_exists(paths[0])) {
         const char *status = errno == ENOENT ? "skip_missing_dex" : "fail_open";
@@ -426,7 +426,7 @@ void probe_apple_startup(FILE *log)
             launch.package,launch.version,launch.min_sdk,launch.target_sdk,launch.application,launch.activity);
         printf("APK %s | SDK %u - %u\n", launch.version, launch.min_sdk, launch.target_sdk);
     }
-    struct startup_trace trace = {.log = log};
+    struct startup_trace trace = {.log = log, .launch = apk_active()?&launch:NULL};
     struct dvm_hooks hooks = {.user=&trace,.call_external=report_external,.call_native=java_native,.get_external_static=java_static};
     struct dvm *vm = dvm_create(&hooks);
     if (!vm) {
@@ -440,7 +440,9 @@ void probe_apple_startup(FILE *log)
     const char *status = "blocked_dex";
     char detail[240] = "";
     bool loaded = true;
-    for (size_t i = 0; i < sizeof paths / sizeof paths[0]; ++i) {
+    const size_t dex_count=app_exists(paths[4])?5:4;
+    if (log) fprintf(log,"apple_dex_count=%zu\n",dex_count);
+    for (size_t i = 0; i < dex_count; ++i) {
         if (!dvm_add_dex(vm,paths[i])) {
             loaded = false;
             snprintf(detail,sizeof detail,"%s",paths[i]);

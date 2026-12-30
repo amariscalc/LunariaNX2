@@ -1,3 +1,4 @@
+PASS launch milestones, incomplete, duplicate and contradictory logs
 PASS 20796 ARM64 cases, 27 encodings, JNI registration and rejection paths
 PASS 1112064 Unicode scalars round-tripped through standard and modified UTF-8, malformed inputs rejected
 .Acepta en Android la conexión de tu PC si aparece el aviso.
@@ -8,7 +9,7 @@ PASS 1112064 Unicode scalars round-tripped through standard and modified UTF-8, 
 .Acepta en Android la conexión de tu PC si aparece el aviso.
 .
 ----------------------------------------------------------------------
-Ran 8 tests in 0.008s
+Ran 8 tests in 0.011s
 
 OK
 ...
@@ -19,13 +20,13 @@ OK
 PASS 3 APK hashes and 25 ELF dependency tables vs readelf
 PASS XAPK staging, duplicate detection and preservation of existing files
 PASS SD allowlist and checksums with synthetic NRO header, no console build
-Prepared: 4 DEX + 25 ARM64 libraries
+Prepared: 5 DEX + 25 ARM64 libraries
 PASS 6840 LP64 number conversions, 10 imports, guest end pointers and errno
 PASS all Unicode scalars, fragmented UTF-8, invalid sequences and C++ destructor order
 PASS Android memory, string and allocation bridge (16 symbols)
 PASS guest events, semaphores, signal sets and cooperative thread callbacks
 PASS XML/ICU helpers, private loopback, virtual libraries, UTF-8 data and zlib round trips
-PASS 136 distinct guest bindings, including __sF data and libdl callback
+PASS 138 distinct guest bindings, including __sF data and libdl callback
 ELF: PASS (1960 bytes, 0 dependencies, soname=libnx2probe.so)
 PASS JNI name encoding, UTF-8 ASCII path, byte array length, bounds, abort and release
 PASS JNI UTF-16, modified UTF-8, Android UTF-8, embedded NUL, surrogate pairs, regions and copy ownership
@@ -34,6 +35,7 @@ PASS synthetic Unicode path from Java to JNI and Bionic stat, write, read and re
 PASS private Context streams, package isolation, file replacement, retained readers and invalid names
 PASS preferences isolation, defaults, staged edits, snapshots and removal
 PASS thread identity and ThreadLocal isolation
+PASS reflection, class fields, typed guest CAS, invalid offsets and type mismatch
 [dvm] loaded switch/lunaria-probe/audio.dex: 1 classes, 24 methods
 [dvm] loaded switch/lunaria-probe/audio.dex: 1 classes, 24 methods
 [dvm] loaded switch/lunaria-probe/audio.dex: 1 classes, 24 methods
@@ -47,30 +49,31 @@ PASS guest constructor, unsupported instruction, step limit and stack balance
 PASS readelf comparison: 4106 internal/weak values, 161 external slots, 160/160 symbols modeled
 PASS original NDK runtime unchanged
 Preparado sin Android. Solo datos de aplicación, sin motor ejecutable.
-119092075 bytes de APK. Informe: switch/lunaria-probe/apple/profile.json
+119415700 bytes de APK. Informe: switch/lunaria-probe/apple/profile.json
 [dvm] loaded switch/lunaria-probe/execute.dex: 1 classes, 7 methods
 [dvm] loaded switch/lunaria-probe/execute.dex: 1 classes, 7 methods
 [dvm] loaded switch/lunaria-probe/execute.dex: 1 classes, 7 methods
-[dvm] loaded switch/lunaria-probe/apple/classes.dex: 13533 classes, 65475 methods
-[dvm] loaded switch/lunaria-probe/apple/classes2.dex: 10539 classes, 65399 methods
-[dvm] loaded switch/lunaria-probe/apple/classes3.dex: 7725 classes, 64685 methods
-[dvm] loaded switch/lunaria-probe/apple/classes4.dex: 10073 classes, 57712 methods
-[dvm] thread Xj/a$b.run() ran 726 steps
-[dvm] thread Xj/a$b.run() ran 1451 steps
-[dvm] thread Xj/a$b.run() ran 9089 steps
-[dvm] thread Xj/a$b.run() ran 760 steps
-[dvm] thread Xj/a$b.run() ran 4861 steps
-[dvm] uncaught R8/b in com/apple/android/music/AppleMusicApplication.onCreate
-[dvm]   at H1/a.n(I)V +0x24
-[dvm]   at Q8/a.<init>(Lg7/d;Lee/j;)V
-[dvm]   at Ck/e0.invoke()Ljava/lang/Object;
-[dvm]   at ai/t.getValue()Ljava/lang/Object;
-[dvm]   at ai/t.getValue()Ljava/lang/Object;
-[dvm]   at Sa/G.invoke()Ljava/lang/Object;
-[dvm]   at ai/t.getValue()Ljava/lang/Object;
-[dvm]   at ai/t.getValue()Ljava/lang/Object;
-[dvm]   at lb/b.h()Llb/b$b;
-[dvm]   at e7/a.a(Landroid/content/Context;Ljava/util/LinkedHashMap;)Ljava/lang/Object;
+[dvm] loaded switch/lunaria-probe/apple/classes.dex: 14513 classes, 64196 methods
+[dvm] loaded switch/lunaria-probe/apple/classes2.dex: 12195 classes, 65460 methods
+[dvm] loaded switch/lunaria-probe/apple/classes3.dex: 7818 classes, 62332 methods
+[dvm] loaded switch/lunaria-probe/apple/classes4.dex: 11382 classes, 65122 methods
+[dvm] loaded switch/lunaria-probe/apple/classes5.dex: 298 classes, 3024 methods
+[dvm] thread r15$b.run() ran 768 steps
+[dvm] thread r15$b.run() ran 1536 steps
+[dvm] thread r15$b.run() ran 8926 steps
+[dvm] thread r15$b.run() ran 808 steps
+[dvm] thread r15$b.run() ran 4789 steps
+[dvm] uncaught qe8 in com/apple/android/music/AppleMusicApplication.onCreate
+[dvm]   at vk1.e(I)V +0x24
+[dvm]   at oe8.<init>(Lpo0;Lqhk;)V
+[dvm]   at rv0.invoke()Ljava/lang/Object;
+[dvm]   at ryk.getValue()Ljava/lang/Object;
+[dvm]   at ryk.getValue()Ljava/lang/Object;
+[dvm]   at y95.invoke()Ljava/lang/Object;
+[dvm]   at ryk.getValue()Ljava/lang/Object;
+[dvm]   at ryk.getValue()Ljava/lang/Object;
+[dvm]   at bhk.g()Lbhk$b;
+[dvm]   at f1.a(Landroid/content/Context;Ljava/util/LinkedHashMap;)Ljava/lang/Object;
 [dvm]   at com/apple/android/music/AppleMusicApplication.onCreate()V
 [dvm]   at com/apple/android/music/AppleMusicApplication.onCreate()V
 dex_execute=pass sum=55
@@ -82,7 +85,7 @@ java_load_library=pass
 native_inventory_valid=25
 native_inventory_invalid=0
 native_inventory_requires_platform=109
-package_mode=apk_7_0_3
+package_mode=apk_7_1_0
 manifest_package=com.apple.android.music
 launcher_class=com/apple/android/music/common/MainActivity
 launcher_found=yes
@@ -92,6 +95,7 @@ load_library_request=nx2probe result=loaded_fixture
 load_library_request=nx2probe result=loaded_fixture
 load_library_request=nx2probe_missing result=not_installed
 launcher_class=com/apple/android/music/common/MainActivity
+apple_dex_count=5
 launcher_found=yes
 launcher_oncreate_found=yes
 apple_application_found=pass
@@ -201,63 +205,63 @@ support_13_constructors=2
 support_13_completed=2
 support_13_total_steps=20650
 load_library_request=daapkit result=initialized_support
-support_14_required=630
-support_14_resolved=630
+support_14_required=633
+support_14_resolved=633
 support_14_missing=0
 support_14_constructors=75
 support_14_completed=75
 support_14_total_steps=194356
 load_library_request=medialibrarycore result=initialized_support
-support_15_required=1140
-support_15_resolved=1140
+support_15_required=1142
+support_15_resolved=1142
 support_15_missing=0
-support_15_constructors=6
-support_15_completed=6
-support_15_total_steps=194815
+support_15_constructors=7
+support_15_completed=7
+support_15_total_steps=194828
 support_15_jni_onload=returned version=0x10006 steps=30147
 load_library_request=androidappmusic result=initialized_support
 application_class_init=returned
 lifecycle=com/apple/android/music/AppleMusicApplication.<init>()V result=returned
-worker_queued=Xj/a$b
-worker_queued=Xj/a$b
-worker_queued=Xj/a$b
+worker_queued=r15$b
+worker_queued=r15$b
+worker_queued=r15$b
 guest_open=missing thread=worker
 preferences_open=volatile
 preferences_open=volatile
 preferences_open=volatile
 preferences_open=volatile
-support_11_required=9
-support_11_resolved=9
+support_11_required=33
+support_11_resolved=33
 support_11_missing=0
 support_11_constructors=0
 support_11_completed=0
-support_11_total_steps=224962
+support_11_total_steps=224975
 elf_dependency=libFPDIFor3P.so result=initialized
 support_12_required=94
 support_12_resolved=94
 support_12_missing=0
 support_12_constructors=2
 support_12_completed=2
-support_12_total_steps=225178
+support_12_total_steps=225191
 support_12_jni_onload=returned version=0x10006 steps=8556
 load_library_request=storeapi result=initialized_support
-package_version_code=1626
+package_version_code=1635
 load_library_request=c++_shared result=initialized_cxx
 support_16_required=374
 support_16_resolved=374
 support_16_missing=0
 support_16_constructors=2
 support_16_completed=2
-support_16_total_steps=233950
-support_16_jni_onload=returned version=0x10006 steps=86220
+support_16_total_steps=233963
+support_16_jni_onload=returned version=0x10006 steps=90595
 load_library_request=AMSKit result=initialized_support
 dex_jni_path=directory
 dex_jni_status=-45075
 dex_jni=com/apple/android/music/foothill/javanative/ADIInterface$Companion.ADISetProvisioningPath result=returned
 lifecycle=com/apple/android/music/AppleMusicApplication.onCreate()V result=blocked
-guest_exception_at=H1/a.n(I)V
+guest_exception_at=vk1.e(I)V
 apple_startup=blocked_application_oncreate
-apple_detail=R8/b
+apple_detail=qe8
 apple_transitive_loaded=1
 apple_loads_returned=18
 apple_external_unhandled=0

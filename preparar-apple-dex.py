@@ -77,7 +77,8 @@ def main() -> None:
             raise ValueError(f"No APK contains all four DEX files: {', '.join(DEX_NAMES)}")
         dex = {}
         with ZipFile(source_apk[1]) as apk:
-            for name in DEX_NAMES:
+            dex_names = DEX_NAMES + (("classes5.dex",) if "classes5.dex" in apk.namelist() else ())
+            for name in dex_names:
                 dex[name] = copy_member(apk, name, root / name, bytes((100, 101, 120, 10)))
                 print(f"DEX: {name}")
         libraries = {}

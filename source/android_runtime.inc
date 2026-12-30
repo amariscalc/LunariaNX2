@@ -218,7 +218,7 @@ static bool android_dispatch(PARAMS)
         return formats(b,op,a,argc,r);
     case OP_setlocale: case OP_freelocale: case OP_newlocale: case OP_uselocale:
     case OP_localeconv: case OP_strcoll_l: case OP_wcscoll_l: case OP_strxfrm_l: case OP_wcsxfrm_l:
-    case OP_strerror_r: case OP_strftime_l: case OP_towlower_l: case OP_towupper_l:
+    case OP_strerror_r: case OP_strftime: case OP_strftime_l: case OP_towlower_l: case OP_towupper_l:
     case OP_mbsrtowcs: case OP_mbsnrtowcs: case OP_wcsnrtombs:
     case OP_strtod: case OP_strtof: case OP_strtold: case OP_strtold_l:
     case OP_wcstod: case OP_wcstof: case OP_wcstold:

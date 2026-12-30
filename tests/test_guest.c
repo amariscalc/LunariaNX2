@@ -292,6 +292,45 @@ static void test_thread(struct dvm *vm)
     assert(java_util(vm,cls,"get","()Ljava/lang/Object;",slot,NULL,0,&out) && out.l==arg.l);
     puts("PASS thread identity and ThreadLocal isolation");
 }
+static void test_reflection(struct dvm *vm)
+{
+    struct dvm_class *owner=dvm_find_class_or_external(vm,"sun/misc/Unsafe");
+    dvm_ref cls=dvm_class_object(vm,owner);
+    Value a[4]={{0}},out={0};
+#define REFLECT(receiver,method,n) assert(java_reflect(vm,"java/lang/Class",method,receiver,a,n,&out))
+    a[0].l=dvm_new_string(vm,"absent");
+    REFLECT(cls,"getDeclaredField",1);
+    assert(dvm_exception(vm));dvm_clear_exception(vm);
+    REFLECT(cls,"getDeclaredFields",0);
+    assert(dvm_array_length(vm,out.l)==1);
+    dvm_ref field=*(dvm_ref *)dvm_array_data(vm,out.l);
+    REFLECT(field,"getType",0);assert(out.l==cls);
+    a[0].i=1;
+    REFLECT(field,"setAccessible",1);
+    a[0].l=0;
+    REFLECT(field,"get",1);
+    assert(out.l && dvm_object_class(vm,out.l)==owner);
+    dvm_ref instance=out.l;
+    a[0].l=field;
+    REFLECT(instance,"objectFieldOffset",1);
+    assert(dvm_exception(vm));dvm_clear_exception(vm);
+    struct dvm_class *mock=dvm_find_class_or_external(vm,"example/Counter");
+    mock->ifields=calloc(1,sizeof *mock->ifields);assert(mock->ifields);
+    *mock->ifields=(struct dvm_field){.cls=mock,.kind='I',.name="counter",.type="I",.width=1};
+    mock->nifields=mock->islots=1;
+    a[0].l=reflect_field(vm,mock->ifields);
+    REFLECT(instance,"objectFieldOffset",1);
+    a[1].j=out.j;a[0].l=dvm_new_object(vm,mock);a[2].i=0;a[3].i=11;
+    REFLECT(instance,"compareAndSwapInt",4);assert(out.i);
+    REFLECT(instance,"compareAndSwapInt",4);assert(!out.i);
+    REFLECT(instance,"getIntVolatile",2);assert(out.i==11);
+    assert(!guest_atomic(vm,"getLongVolatile",a,2,&out));
+    ++a[1].j;
+    assert(!guest_atomic(vm,"getIntVolatile",a,2,&out));
+    assert(!dvm_exception(vm));
+#undef REFLECT
+    puts("PASS reflection, class fields, typed guest CAS, invalid offsets and type mismatch");
+}
 int main(void)
 {
     struct dvm_hooks hooks={0};
@@ -300,5 +339,6 @@ int main(void)
     test_bytes(jni);test_unicode(jni);test_java_files(jni);test_private_files(jni->vm);
     test_prefs(vm);
     test_thread(vm);
+    test_reflection(vm);
     free(jni);dvm_destroy(vm);
 }

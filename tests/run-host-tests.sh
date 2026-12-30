@@ -12,7 +12,7 @@ python3 "$ROOT/tests/test_ouncarium.py"
 python3 "$ROOT/tests/test_minimal.py" "$@"
 python3 "$ROOT/tests/test_package.py"
 python3 "$ROOT/tests/test_package_sd.py"
-if (( $# > 1 )); then echo 'Usage: bash tests/run-host-tests.sh [apple-music.xapk]' >&2; exit 2; fi
+if (( $# > 1 )); then echo 'Usage: bash tests/run-host-tests.sh [AppleMusic.apkm or AppleMusic.xapk]' >&2; exit 2; fi
 if (( $# == 1 )); then
     command -v readelf >/dev/null
     original=$(realpath "$1")
@@ -74,7 +74,15 @@ grep -q "^elf_steps=3$" "$TMP/log"
 grep -q "^jni_arm64_dalvik=pass$" "$TMP/log"
 grep -q '^java_load_library=pass$' "$TMP/log"
 if (( $# )); then
-    grep -q "^package_mode=apk_7_0_3$" "$TMP/log"
+    if grep -qx 'package_mode=apk_7_1_0' "$TMP/log"; then
+        version=1635; dex_count=5; constructors=7; detail=qe8; origin='vk1.e(I)V'
+        grep -qx 'support_11_resolved=33' "$TMP/log"
+        grep -qx 'support_14_resolved=633' "$TMP/log"
+    else
+        grep -qx 'package_mode=apk_7_0_3' "$TMP/log"
+        version=1626; dex_count=4; constructors=6; detail=R8/b; origin='H1/a.n(I)V'
+    fi
+    grep -Fxq "apple_dex_count=$dex_count" "$TMP/log"
     grep -q "^launcher_class=com/apple/android/music/common/MainActivity$" "$TMP/log"
     grep -q "^launcher_oncreate_found=yes$" "$TMP/log"
     grep -q "^window_presented=no$" "$TMP/log"
@@ -109,7 +117,7 @@ if (( $# )); then
     grep -q '^guest_open=missing thread=worker$' "$TMP/log"
     grep -q '^support_13_completed=2$' "$TMP/log"
     grep -q '^support_14_completed=75$' "$TMP/log"
-    grep -q '^support_15_completed=6$' "$TMP/log"
+    grep -Fxq "support_15_completed=$constructors" "$TMP/log"
     grep -q '^apple_loads_returned=18$' "$TMP/log"
     grep -q '^apple_elf_inspected=17$' "$TMP/log"
     grep -q '^apple_elf_missing=0$' "$TMP/log"
@@ -123,15 +131,15 @@ if (( $# )); then
     grep -q '^apple_startup=blocked_application_oncreate$' "$TMP/log"
     grep -q '^support_16_completed=2$' "$TMP/log"
     grep -q '^support_16_resolved=374$' "$TMP/log"
-    grep -q '^package_version_code=1626$' "$TMP/log"
+    grep -Fxq "package_version_code=$version" "$TMP/log"
     grep -q '^apple_external_unhandled=0$' "$TMP/log"
     grep -Fqx 'dex_jni=com/apple/android/music/foothill/javanative/ADIInterface$Companion.ADISetProvisioningPath result=returned' "$TMP/log"
     # This profile is a regression checkpoint. Changes require inspection, never
     # turn a different exception (or a real launch) into a passing old baseline.
     grep -Fqx 'dex_jni_path=directory' "$TMP/log"
     grep -Fqx 'dex_jni_status=-45075' "$TMP/log"
-    grep -Fqx 'apple_detail=R8/b' "$TMP/log"
-    grep -Fqx 'guest_exception_at=H1/a.n(I)V' "$TMP/log"
+    grep -Fqx "apple_detail=$detail" "$TMP/log"
+    grep -Fqx "guest_exception_at=$origin" "$TMP/log"
     grep -q '^apple_created=no$' "$TMP/log"
     grep -q '^launcher_oncreate_called=no$' "$TMP/log"
     grep -q '^launcher_created=no$' "$TMP/log"

@@ -33,7 +33,8 @@ if __name__ == '__main__':
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp)/'app'
             report = m.stage(Path(sys.argv.pop(1)), path)
-            assert report == json.loads((Path(m.__file__).parent/'docs/runtime-profile.json').read_text())
+            expected = 'runtime-profile.json' if len(report['dex']) == 5 else 'runtime-profile-703.json'
+            assert report == json.loads((Path(m.__file__).parent/'docs'/expected).read_text())
             for f in report['files']:
                 assert hashlib.sha256((path/f['name']).read_bytes()).hexdigest() == f['sha256']
             with ZipFile(path/m.ARM) as arm:

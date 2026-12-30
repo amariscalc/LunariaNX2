@@ -55,7 +55,7 @@ def closure(graph, root):
     return sorted(seen), sorted(external)
 
 
-def scan(folder, dpi):
+def scan(folder, dpi, profile=PROFILE):
     files = select(dpi)
     with ZipFile(folder / ARM) as arm:
         graph = {Path(n).name: needed(arm.read(n)) for n in arm.namelist()
@@ -67,7 +67,7 @@ def scan(folder, dpi):
         for name in dex:
             refs.update(dex_types(base.read(name)))
     return dict(schema=1, launchable=False, dpi=dpi,
-                files=[dict(name=n, sha256=PROFILE[n], bytes=(folder/n).stat().st_size) for n in files],
+                files=[dict(name=n, sha256=profile[n], bytes=(folder/n).stat().st_size) for n in files],
                 apk_bytes=sum((folder/n).stat().st_size for n in files),
                 dex=dex, android_type_count=len(refs),
                 example_types=sorted(refs.intersection({
@@ -86,8 +86,8 @@ def stage(source, destination, dpi=320):
     destination.parent.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory(dir=destination.parent) as temp:
         folder = Path(temp)
-        prepare(source, folder)
-        report = scan(folder, dpi)
+        profile = prepare(source, folder)
+        report = scan(folder, dpi, profile)
         output = folder / 'app'
         output.mkdir()
         for record in report['files']:
