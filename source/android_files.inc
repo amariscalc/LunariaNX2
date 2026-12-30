@@ -85,10 +85,20 @@ static bool normalize(const char *base,const char *path,char out[PATHCAP])
             if (len+1+k>=PATHCAP) return false;
             if (len>1) out[len++]='/';
             memcpy(out+len,path,k);out[len+k]=0;
+            /* Android user 0 exposes both names for the private tree. */
+            if (!strcmp(out,"/data/data")) strcpy(out,"/data/user/0");
         }
         path+=k;
     }
     return true;
+}
+static const char *child_name(const char *dir,const Entry *child)
+{
+    size_t n=strlen(dir);
+    if (!child->node || strncmp(child->path,dir,n)) return NULL;
+    const char *leaf=child->path+n;
+    if (n>1 && *leaf++!='/') return NULL;
+    return *leaf && !strchr(leaf,'/')?leaf:NULL;
 }
 static bool guest_path(const BionicBus *b,int fd,U addr,char out[PATHCAP])
 {
@@ -369,10 +379,8 @@ static bool files(PARAMS)
         if (!dir) RET(0);
         while (f->pos<NODES) {
             Entry *child=s->entries+f->pos++;
-            if (!child->node || strncmp(child->path,dir,strlen(dir))) continue;
-            const char *leaf=child->path+strlen(dir);
-            if (strlen(dir)>1 && *leaf++!='/') continue;
-            if (!*leaf || strchr(leaf,'/')) continue;
+            const char *leaf=child_name(dir,child);
+            if (!leaf) continue;
             Byte d[280]={0};U ino=child->node-s->nodes+1;
             uint16_t reclen=sizeof d;
             memcpy(d,&ino,8);memcpy(d+8,&f->pos,4);memcpy(d+16,&reclen,2);
@@ -559,4 +567,47 @@ int android_file_create(AndroidRuntime *s,const char *path)
     if (!android_canonical_path(s,path,full,sizeof full) || !parent_dir(s,full)) return -1;
     if (entry(s,full)) return 0;
     return add_entry(s,full,REGMODE|(0666&~s->creation_mask),NULL)?1:-1;
+}
+/* One app profile per guest VM. Create its sandbox before class initialization
+ * uses ApplicationInfo.dataDir, even without a Java getFilesDir call. */
+bool android_app_dirs(AndroidRuntime *s,const char *pkg)
+{
+    if (!s || !pkg || !*pkg || strlen(pkg)>180 || strchr(pkg,'/') ||
+        !strcmp(pkg,".") || !strcmp(pkg,"..")) return false;
+    const char *roots[]={"/data","/data/user","/data/user/0"};
+    for (unsigned i=0;i<3;i++) if (android_file_mode(s,roots[i],true)!=DIRMODE) return false;
+    const char *dirs[]={"","/files","/cache","/code_cache","/no_backup"};
+    for (unsigned i=0;i<sizeof dirs/sizeof dirs[0];i++) {
+        char path[PATHCAP];
+        snprintf(path,sizeof path,"/data/user/0/%.180s%s",pkg,dirs[i]);
+        if (android_file_mode(s,path,true)!=DIRMODE) return false;
+    }
+    return true;
+}
+
+bool android_file_access(AndroidRuntime *s,const char *path,unsigned mode)
+{
+    char full[PATHCAP];
+    if (mode>7 || !android_canonical_path(s,path,full,sizeof full)) return false;
+    Entry *e=entry(s,full);
+    return e && ((e->node->mode>>6)&mode)==mode;
+}
+/* List immediate children only. Native readdir uses the same predicate. */
+int android_file_children(AndroidRuntime *s,const char *path,const char **items,unsigned capacity)
+{
+    char full[PATHCAP];
+    if (!android_canonical_path(s,path,full,sizeof full)) return -1;
+    Entry *e=entry(s,full);
+    if (!e || kind(e->node)!=DIRMODE) return -1;
+    unsigned count=0;
+    for (unsigned i=0;i<NODES;i++) {
+        const char *name=child_name(full,s->entries+i);
+        if (!name) continue;
+        if (items) {
+            if (count>=capacity) return -1;
+            items[count]=name;
+        }
+        ++count;
+    }
+    return (int)count;
 }

@@ -9,11 +9,23 @@ bash tests/check-launch.sh /ruta/AppleMusic.apkm 320
 bash tests/check-launch.sh /ruta/AppleMusic.apkm 480
 ```
 
-El script crea un directorio temporal, prepara los APK originales, compila el intérprete para el PC y ejecuta el arranque. Devuelve **3** cuando falta alguno de los tres hitos de aplicación, actividad o ventana. La versión actual devuelve 3 en las dos densidades. El programa de diagnóstico marca la ventana como pendiente hasta que exista una vía de presentación real. Un fallo de compilación o de entrada se comunica por separado.
+El script crea un directorio temporal, prepara los APK originales, compila el intérprete para el PC y ejecuta el arranque. Devuelve **3** cuando falta alguno de los tres hitos de aplicación, actividad o ventana. La versión actual devuelve 3 en las dos densidades. El programa de PC dibuja en memoria. Solo la ruta de consola puede registrar un envío al búfer de pantalla. Un fallo de compilación o de entrada se comunica por separado.
 
 La línea `dex_jni_path=directory` indica que el resultado de convertir una cadena de ruta a bytes corresponde a un directorio del sistema de archivos virtual. Se comprueba sin crear el directorio ni escribir su nombre en el registro. Esta comprobación por sí sola no certifica que un servicio de Android esté disponible ni que la aplicación pueda completar sus operaciones allí.
 
-Para revisar un registro de la SD ejecuta `python3 diagnose.py /ruta/probe.log`. El resumen indica la primera fase pendiente y el último resultado JNI disponible. Devuelve 0 si se presentó la ventana, 3 si no se alcanzó y 2 si el registro es incompleto o contradictorio.
+Para revisar un registro de la SD ejecuta `python3 diagnose.py /ruta/probe.log`. El resumen indica la primera fase pendiente y el último resultado JNI disponible. Devuelve 0 si se registró el envío de la ventana, 3 si no se alcanzó y 2 si el registro es incompleto o contradictorio.
+
+### Interpretar el primer fotograma
+
+| Registro | Significado |
+| --- | --- |
+| `app_directories=ready` | El sistema de archivos virtual tiene los directorios privados de la aplicación |
+| `window_views` | Número de vistas que construyó la actividad |
+| `window_content=yes` | La actividad asignó una vista raíz mediante `setContentView(View)` |
+| `window_rendered=yes` | El motor produjo un fotograma RGBA en memoria |
+| `window_presented=yes` | El programa envió el fotograma al búfer de la consola. La visibilidad física requiere comprobación en el dispositivo |
+
+El recorrido gráfico admite vistas creadas por código, hasta 128 nodos y un primer fotograma de 1280 × 720. Incluye fondos, transparencia, recorte, márgenes internos, visibilidad, `FrameLayout`, `LinearLayout` y texto básico con un alfabeto latino reducido en mayúsculas. No interpreta todavía diseños XML, Jetpack Compose, animaciones ni eventos táctiles.
 
 ### Pruebas de regresión
 
@@ -25,6 +37,8 @@ ASAN_OPTIONS=detect_leaks=0 SANITIZE=1 bash tests/run-host-tests.sh /ruta/AppleM
 bash tests/test_apk.sh /ruta/AppleMusic.apkm
 ```
 
+La suite genera dos DEX propios para ejecutar una clase `Application` y una `Activity` de prueba. Verifica los retornos de ambos métodos `onCreate()`, tres vistas, píxeles de texto y fondo, y el comportamiento ante un fallo de presentación. La prueba funciona sin los APK de Apple. Los resultados del arranque de Apple Music se registran por separado.
+
 La prueba Unicode recorre los 1.112.064 valores escalares válidos en bloques. La suite también verifica con datos sintéticos los bytes de una ruta con caracteres no ASCII, las longitudes UTF-16, las regiones de cadenas JNI, la liberación de copias y una operación completa de escritura, lectura y eliminación en memoria. Los registros de [Linux](host-validation.log) y [sanitizadores](host-sanitizers.log) incluyen los resultados.
 
 La suite comprueba el estado observado, incluido el punto de parada. Un resultado PASS aquí confirma que se alcanzó ese punto. El script de arranque anterior comprueba el objetivo de abrir la aplicación. La ejecución con sanitizadores excluye la detección de fugas. Los controles, el dispositivo de audio y la pantalla del NRO se simulan en el PC. Las pruebas de sonido reproducen datos sintéticos.
@@ -33,7 +47,7 @@ La suite comprueba el estado observado, incluido el punto de parada. Un resultad
 
 1. En Windows abre `Lunaria.cmd`, elige **0** y facilita la ruta del APKM o XAPK. En Linux o WSL utiliza la primera orden de abajo. Elige un destino nuevo. El preparador valida el perfil local, conserva las firmas y copia el APK base, ARM64 y una sola densidad.
 2. Para compilar ejecuta la segunda orden en Bash. Se requieren devkitA64, libounce y las herramientas de devkitPro, o una imagen local de Docker `ounce-devkit:latest` seleccionable con `OUNCE_IMAGE`. Se necesita zlib para el destino en `$DEVKITPRO/portlibs/switch` o en `ZLIB_ROOT`. Sin zlib, las pruebas básicas siguen disponibles y se bloquea la lectura del paquete.
-3. Tras una compilación correcta, extrae `build/Lunaria-NX2-0.23.0-SD.zip` en la raíz de la SD. Copia también el contenido de `stage/` a esa raíz para situar los APK en `/switch/lunaria-probe/apple/`. El ZIP para SD solo contiene el NRO y los cuatro archivos de prueba propios.
+3. Tras una compilación correcta, extrae `build/Lunaria-NX2-0.24.0-SD.zip` en la raíz de la SD. Copia también el contenido de `stage/` a esa raíz para situar los APK en `/switch/lunaria-probe/apple/`. El ZIP para SD solo contiene el NRO y los cuatro archivos de prueba propios.
 4. Abre **Lunaria NX2 Probe** en hbmenu. Conserva una copia de `/switch/lunaria-probe/probe.log` antes de reiniciar, ya que cada ejecución reemplaza el registro.
 
 ```bash
@@ -51,7 +65,7 @@ La combinación válida usa `com.apple.android.music.apk`, `config.arm64_v8a.apk
 | R | Mostrar el icono del APK como prueba de imagen |
 | X | Iniciar la prueba de audio estéreo |
 | Y | Pausar o reanudar la prueba |
-| B | Cancelar la prueba |
+| B | Cancelar el audio o volver al diagnóstico desde el primer fotograma |
 | + | Salir |
 
 El modo heredado `preparar-apple-dex.py` analiza archivos sueltos y carece del recorrido completo desde el manifiesto. El asistente conserva las opciones independientes de ADB para quien ya disponga de Ouncarium. La opción predeterminada funciona sin esas herramientas y no se ha incorporado una imagen del sistema.
@@ -61,8 +75,8 @@ El modo heredado `preparar-apple-dex.py` analiza archivos sueltos y carece del r
 - `source/ndk_image.c` resuelve símbolos con tablas SysV o GNU y sigue las dependencias conocidas del APK. Separa los constructores ELF de la entrada JNI. `source/ndk_cpu.inc` ejecuta un subconjunto ARM64 con memoria de invitado y límites de pasos. Una importación enlazada puede tener solo parte de la API implementada.
 - `source/app_jni.inc` y `source/java_native.inc` gestionan referencias locales y globales, llamadas DEX, exportaciones JNI y copias de arrays. El puente convierte las cadenas entre UTF-16, UTF-8 y UTF-8 modificado. Algunas operaciones de Java todavía se limitan a ASCII. La compatibilidad con Java, Kotlin y la reflexión es parcial.
 - `source/app_lifecycle.inc` comprueba cada retorno antes de avanzar. Los metadatos de la aplicación proceden del manifiesto. El perfil simula API 32 para 7.1.0 y API 30 para 7.0.3. Ambos APK tienen como objetivo API 36. La cobertura de las API es parcial.
-- El sistema de archivos y las preferencias son volátiles. El árbol de archivos se comparte con la capa Bionic. La implementación del ayudante SQLite difiere la apertura, sin motor de base de datos conectado. El planificador cooperativo puede volver a entrar en `run()` tras una espera y no reanuda una pila arbitraria. El soporte de ejecutores y del bucle de mensajes es parcial.
-- Faltan servicios de plataforma, red real para la aplicación y presentación de vistas Android. La prueba de imagen del icono funciona por separado. Quedan pendientes la compilación del NRO y las pruebas físicas con la consola.
+- El sistema de archivos y las preferencias son volátiles. Java y Bionic comparten el árbol de archivos. Las rutas privadas bajo `/data/data` y `/data/user/0` apuntan a los mismos archivos del usuario virtual. La ruta devuelta por `getDatabasePath` está disponible. La implementación del ayudante SQLite difiere la apertura, sin motor de base de datos conectado. El planificador cooperativo puede volver a entrar en `run()` tras una espera y no reanuda una pila arbitraria. El soporte de ejecutores y del bucle de mensajes es parcial.
+- Faltan servicios de plataforma, red real para la aplicación y soporte completo de la interfaz Android. La prueba de imagen del icono funciona por separado. Quedan pendientes la compilación del NRO y las pruebas físicas con la consola.
 
 ## Créditos
 

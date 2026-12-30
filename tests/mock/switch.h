@@ -1,3 +1,4 @@
+#define LUNARIA_MOCK_DISPLAY 1
 /* Linux smoke test of main() and the console log writer. Never used by the NRO. */
 #pragma once
 #include <pthread.h>

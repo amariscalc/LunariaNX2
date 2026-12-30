@@ -10,6 +10,28 @@ static const char *file_path(struct dvm *vm,dvm_ref file)
     struct dvm_object *o=dvm__obj(vm,file);
     return o && o->cls && !strcmp(o->cls->name,"java/io/File")?o->data:NULL;
 }
+static bool file_listing(AndroidRuntime *s,struct dvm *vm,const char *path,bool files,union dvm_value *out)
+{
+    int count=android_file_children(s,path,NULL,0);
+    out->l=0;
+    if (count<0) return true;
+    const char **names=count?calloc(count,sizeof *names):NULL;
+    if (count && !names) return false;
+    bool ok=android_file_children(s,path,names,count)==count;
+    if (ok) out->l=dvm_new_array(vm,'L',files?"Ljava/io/File;":"Ljava/lang/String;",count);
+    ok=out->l!=0;
+    dvm_ref *refs=ok?dvm_array_data(vm,out->l):NULL;
+    for (int i=0;ok && i<count;i++) {
+        if (files) {
+            char full[256];
+            int len=snprintf(full,sizeof full,"%s%s%s",path,path[strlen(path)-1]=='/'?"":"/",names[i]);
+            if (len<0 || len>=(int)sizeof full) {ok=false;break;}
+            refs[i]=file_object(vm,full);
+        } else refs[i]=dvm_new_string(vm,names[i]);
+        ok=refs[i]!=0;
+    }
+    free(names);return ok;
+}
 #include "java_streams.inc"
 static bool java_files_runtime(AndroidRuntime *runtime,struct startup_trace *trace,struct dvm *vm,const char *cls,
     const char *method,const char *sig,dvm_ref self,const union dvm_value *args,int nargs,
@@ -24,7 +46,10 @@ static bool java_files_runtime(AndroidRuntime *runtime,struct startup_trace *tra
         bool remove=nargs==1 && !strcmp(method,"deleteFile") && !strcmp(sig,"(Ljava/lang/String;)Z");
         bool named=nargs==2 && !strcmp(method,"getDir") && !strcmp(sig,"(Ljava/lang/String;I)Ljava/io/File;");
         bool stream_path=nargs==1 && !strcmp(method,"getFileStreamPath") && !strcmp(sig,"(Ljava/lang/String;)Ljava/io/File;");
-        if (input || output || remove || stream_path || named) {
+        bool database=nargs==1 && !strcmp(method,"getDatabasePath") && !strcmp(sig,"(Ljava/lang/String;)Ljava/io/File;");
+        bool list=!nargs && !strcmp(sig,"()[Ljava/lang/String;") && !strcmp(method,"fileList");
+        if (list) dir="/files";
+        else if (input || output || remove || stream_path || named || database) {
             if (!args[0].l) {
                 dvm__throw(vm,"java/lang/NullPointerException","null file name");return true;
             }
@@ -34,7 +59,7 @@ static bool java_files_runtime(AndroidRuntime *runtime,struct startup_trace *tra
                 dvm__throw(vm,"java/lang/IllegalArgumentException","invalid private file name");return true;
             }
             if ((output || named) && args[1].i && !(output && args[1].i==32768)) return false;
-            dir=named?"/app_":"/files";
+            dir=named?"/app_":database?"/databases":"/files";
         } else if (!nargs && !strcmp(sig,"()Ljava/io/File;")) {
             dir=!strcmp(method,"getFilesDir")?"/files":!strcmp(method,"getCacheDir")?"/cache":
                 !strcmp(method,"getCodeCacheDir")?"/code_cache":!strcmp(method,"getDataDir")?"":
@@ -49,6 +74,7 @@ static bool java_files_runtime(AndroidRuntime *runtime,struct startup_trace *tra
         if (android_file_mode(runtime,path,true)!=0040000) return false;
         strcat(path,dir);
         if (!named && android_file_mode(runtime,path,true)!=0040000) return false;
+        if (list) return file_listing(runtime,vm,path,false,out);
         if (name) {
             if (strlen(path)+strlen(name)+(named?0:1)>=sizeof path) {
                 dvm__throw(vm,"java/lang/IllegalArgumentException","private path too long");return true;
@@ -103,6 +129,12 @@ static bool java_files_runtime(AndroidRuntime *runtime,struct startup_trace *tra
     }
     if (!strcmp(method,"isAbsolute")) {out->i=*s=='/';return true;}
     if (*s!='/') return false;
+    if (!strcmp(method,"list") && !strcmp(sig,"()[Ljava/lang/String;")) return file_listing(runtime,vm,s,false,out);
+    if (!strcmp(method,"listFiles") && !strcmp(sig,"()[Ljava/io/File;")) return file_listing(runtime,vm,s,true,out);
+    if (!strcmp(sig,"()Z")) {
+        unsigned access_mode=!strcmp(method,"canRead")?4:!strcmp(method,"canWrite")?2:!strcmp(method,"canExecute")?1:0;
+        if (access_mode) {out->i=android_file_access(runtime,s,access_mode);return true;}
+    }
     if (!strcmp(method,"getCanonicalFile") || !strcmp(method,"getCanonicalPath")) {
         if (!android_canonical_path(runtime,s,path,sizeof path)) return false;
         out->l=!strcmp(method,"getCanonicalFile")?file_object(vm,path):dvm_new_string(vm,path);

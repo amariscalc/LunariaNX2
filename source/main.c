@@ -1,4 +1,5 @@
 #include "surface.h"
+#include "window.h"
 #include <stdlib.h>
 #include <switch.h>
 #include "probe_root.h"
@@ -15,7 +16,6 @@
 bool probe_read_dex(void);
 bool probe_execute_dex(int *actual);
 bool probe_native(uint64_t *actual);
-void probe_apple_startup(FILE *log);
 void probe_java_loader(FILE *log);
 void probe_android_inventory(FILE *log);
 
@@ -69,6 +69,41 @@ static void show_resource(void)
     puts("R: resource   X: audio   Y: pause/resume   B: cancel   +: exit");
 }
 
+/* Only a frame from the launched Activity enters this path. The diagnostic
+ * icon and host-only rendering cannot set the window presentation flag. */
+typedef struct { Framebuffer fb; bool active; } ActivityDisplay;
+static void close_activity(ActivityDisplay *display)
+{
+    framebufferClose(&display->fb);
+    display->active=false;
+    consoleInit(NULL);
+}
+static bool display_activity(const uint8_t *rgba,unsigned width,unsigned height,void *context)
+{
+    ActivityDisplay *display=context;
+    Framebuffer *fb=&display->fb;
+    consoleExit(NULL);
+    if (!R_SUCCEEDED(framebufferCreate(fb,nwindowGetDefault(),width,height,PIXEL_FORMAT_RGBA_8888,2))) {
+        consoleInit(NULL);return false;
+    }
+    if (R_SUCCEEDED(framebufferMakeLinear(fb))) {
+        u32 stride=0;
+        uint8_t *frame=framebufferBegin(fb,&stride);
+        if (frame) {
+            if (stride>=width*4) {
+                for (unsigned y=0;y<height;y++)
+                    memcpy(frame+(size_t)y*stride,rgba+(size_t)y*width*4,width*4);
+#ifndef LUNARIA_MOCK_DISPLAY
+                display->active=true;
+#endif
+            }
+            framebufferEnd(fb);
+        }
+    }
+    if (!display->active) close_activity(display);
+    return display->active;
+}
+
 int main(void)
 {
     consoleInit(NULL);
@@ -76,7 +111,7 @@ int main(void)
     PadState pad;
     padInitializeDefault(&pad);
 
-    puts("Lunaria NX2 0.23.0 - Android compatibility");
+    puts("Lunaria NX2 0.24.0 - Android compatibility");
     puts("Apple Music startup test | @amariscalc\n");
     puts("NRO entry and console: PASS");
 #ifndef LUNARIA_ZLIB
@@ -104,10 +139,11 @@ int main(void)
 
     FILE *log = fopen(ROOT "probe.log", "w");
     bool log_ok = false;
+    ActivityDisplay display={0};
     if (log) {
         int written = fprintf(log, "nro_entry=pass\nthread=%s\ndex_parser=%s\ndex_execute=%s\ndex_result=%d\n",
                               thread_ok ? "pass" : "fail", dex_ok ? "pass" : "fail", execute_ok ? "pass" : "fail", actual);
-        fprintf(log,"runtime_version=0.23.0\nbionic_selftest=%s\n",bridge_ok?"pass":"fail");
+        fprintf(log,"runtime_version=0.24.0\nbionic_selftest=%s\n",bridge_ok?"pass":"fail");
         uint64_t native = 0;
         bool native_ok = probe_native(&native);
         printf("Dalvik to registered ARM64: %s\n",native_ok ? "PASS" : "FAIL");
@@ -117,10 +153,22 @@ int main(void)
         consoleUpdate(NULL);
         probe_java_loader(log);
         probe_android_inventory(log);
-        probe_apple_startup(log);
+        probe_startup_display(log,display_activity,&display);
         int io_error = ferror(log);
         int closed = fclose(log);
         log_ok = written >= 0 && !io_error && closed == 0;
+    }
+    if (display.active) {
+        bool resume=false;
+        while (appletMainLoop()) {
+            padUpdate(&pad);
+            u64 buttons=padGetButtonsDown(&pad);
+            if (buttons&HidNpadButton_Plus) break;
+            if (buttons&HidNpadButton_B) {resume=true;break;}
+            svcSleepThread(16666667);
+        }
+        close_activity(&display);
+        if (!resume) {consoleExit(NULL);return 0;}
     }
     printf("SD log write: %s\n", log_ok ? "PASS" : "FAIL");
     puts("Report: /switch/lunaria-probe/probe.log");

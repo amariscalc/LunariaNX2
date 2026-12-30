@@ -1,4 +1,5 @@
 PASS launch milestones, incomplete, duplicate and contradictory logs
+PASS content, offscreen and presentation status consistency
 PASS 20796 ARM64 cases, 27 encodings, JNI registration and rejection paths
 PASS 1112064 Unicode scalars round-tripped through standard and modified UTF-8, malformed inputs rejected
 .Acepta en Android la conexión de tu PC si aparece el aviso.
@@ -9,7 +10,7 @@ PASS 1112064 Unicode scalars round-tripped through standard and modified UTF-8, 
 .Acepta en Android la conexión de tu PC si aparece el aviso.
 .
 ----------------------------------------------------------------------
-Ran 8 tests in 0.007s
+Ran 8 tests in 0.006s
 
 OK
 ...
@@ -28,14 +29,23 @@ PASS guest events, semaphores, signal sets and cooperative thread callbacks
 PASS XML/ICU helpers, private loopback, virtual libraries, UTF-8 data and zlib round trips
 PASS 138 distinct guest bindings, including __sF data and libdl callback
 ELF: PASS (1960 bytes, 0 dependencies, soname=libnx2probe.so)
+[dvm] loaded <tmp>/application.dex: 1 classes, 4 methods
+[dvm] loaded <tmp>/window.dex: 1 classes, 12 methods
+lifecycle=probe/Application.<init>()V result=returned
+lifecycle=probe/Application.onCreate()V result=returned
+lifecycle=probe/Window.<init>()V result=returned
+lifecycle=probe/Window.onCreate(Landroid/os/Bundle;)V result=returned
+view_test=launcher_oncreate_returned
 PASS JNI name encoding, UTF-8 ASCII path, byte array length, bounds, abort and release
 PASS JNI UTF-16, modified UTF-8, Android UTF-8, embedded NUL, surrogate pairs, regions and copy ownership
 PASS shared Java/Bionic streams, append, slices, bounds, skip, unlink, EOF, close and truncation
 PASS synthetic Unicode path from Java to JNI and Bionic stat, write, read and removal
+PASS private directory aliases, permissions, listings and database paths
 PASS private Context streams, package isolation, file replacement, retained readers and invalid names
 PASS preferences isolation, defaults, staged edits, snapshots and removal
 PASS thread identity and ThreadLocal isolation
 PASS reflection, class fields, typed guest CAS, invalid offsets and type mismatch
+PASS synthetic DEX Application and Activity, setContentView, layout, text, clipping, alpha and frame submission gates
 [dvm] loaded switch/lunaria-probe/audio.dex: 1 classes, 24 methods
 [dvm] loaded switch/lunaria-probe/audio.dex: 1 classes, 24 methods
 [dvm] loaded switch/lunaria-probe/audio.dex: 1 classes, 24 methods
@@ -60,9 +70,10 @@ Preparado sin Android. Solo datos de aplicación, sin motor ejecutable.
 [dvm] loaded switch/lunaria-probe/apple/classes5.dex: 298 classes, 3024 methods
 [dvm] thread r15$b.run() ran 767 steps
 [dvm] thread r15$b.run() ran 1534 steps
-[dvm] thread r15$b.run() ran 8924 steps
-[dvm] thread r15$b.run() ran 808 steps
-[dvm] thread r15$b.run() ran 4829 steps
+[dvm] thread r15$b.run() ran 8923 steps
+[dvm] thread r15$b.run() ran 398 steps
+[dvm] thread r15$b.run() ran 1206 steps
+[dvm] thread r15$b.run() ran 5187 steps
 [dvm] uncaught qe8 in com/apple/android/music/AppleMusicApplication.onCreate
 [dvm]   at vk1.e(I)V +0x24
 [dvm]   at oe8.<init>(Lpo0;Lqhk;)V
@@ -117,6 +128,7 @@ ndk_calls=213
 ndk_atexit=2
 ndk_completed=3
 ndk_init=returned
+app_directories=ready
 load_library_request=c++_shared result=initialized_cxx
 xml_required=82
 xml_resolved=82
@@ -259,6 +271,10 @@ dex_jni_path=directory
 dex_jni_status=-45075
 dex_jni=com/apple/android/music/foothill/javanative/ADIInterface$Companion.ADISetProvisioningPath result=returned
 lifecycle=com/apple/android/music/AppleMusicApplication.onCreate()V result=blocked
+window_views=0
+window_content=no
+window_rendered=no
+window_presented=no
 guest_exception_at=vk1.e(I)V
 apple_startup=blocked_application_oncreate
 apple_detail=qe8
@@ -269,7 +285,6 @@ apple_oncreate_called=yes
 apple_created=no
 launcher_oncreate_called=no
 launcher_created=no
-window_presented=no
 apple_elf_inspected=17
 apple_elf_missing=0
 pcm_source=synthetic_stereo_44100

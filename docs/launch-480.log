@@ -9,6 +9,7 @@ apple_dex_count=5
 launcher_found=yes
 launcher_oncreate_found=yes
 apple_application_found=pass
+app_directories=ready
 load_library_request=c++_shared result=initialized_cxx
 load_library_request=xml2 result=linked_xml
 load_library_request=icudata_sv_apple result=initialized_support
@@ -35,6 +36,10 @@ dex_jni_path=directory
 dex_jni_status=-45075
 dex_jni=com/apple/android/music/foothill/javanative/ADIInterface$Companion.ADISetProvisioningPath result=returned
 lifecycle=com/apple/android/music/AppleMusicApplication.onCreate()V result=blocked
+window_views=0
+window_content=no
+window_rendered=no
+window_presented=no
 guest_exception_at=vk1.e(I)V
 apple_startup=blocked_application_oncreate
 apple_detail=qe8
@@ -45,6 +50,5 @@ apple_oncreate_called=yes
 apple_created=no
 launcher_oncreate_called=no
 launcher_created=no
-window_presented=no
 apple_elf_inspected=17
 apple_elf_missing=0

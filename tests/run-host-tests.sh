@@ -23,6 +23,7 @@ fi
 mkdir -p "$TMP/switch/lunaria-probe"
 python3 "$ROOT/tests/make_audio_dex.py" "$TMP/audio.dex"
 cmp "$TMP/audio.dex" "$ROOT/switch/lunaria-probe/audio.dex"
+python3 "$ROOT/tests/make_view_dex.py" "$TMP/window.dex" "$TMP/application.dex"
 for fixture in audio.dex execute.dex fixture.dex libnx2probe.so; do
     cp "$ROOT/switch/lunaria-probe/$fixture" "$TMP/switch/lunaria-probe/"
 done
@@ -54,7 +55,7 @@ for obj in "${objects[@]}"; do
     if [[ $obj != */startup_probe.c.o ]]; then guest_objects+=("$obj"); fi
 done
 cc "${flags[@]}" "${vm_flags[@]}" "$ROOT/tests/test_guest.c" "${guest_objects[@]}" -lm -lz -o "$TMP/guest"
-"$TMP/guest"
+"$TMP/guest" "$TMP/window.dex" "$TMP/application.dex"
 audio_src=(pcm_track.c android_audio.c audio_probe.c "$ROOT/tests/mock/audio_mock.c")
 cc "${flags[@]}" "${vm_flags[@]}" -I"$ROOT/tests/mock" main.c "${audio_src[@]}" "${objects[@]}" -lm -lz -o "$TMP/console"
 cc "${flags[@]}" "${vm_flags[@]}" -I"$ROOT/tests/mock" "$ROOT/tests/test_audio.c" "${audio_src[@]}" "${objects[@]}" -lm -lz -o "$TMP/audio"
@@ -86,6 +87,10 @@ if (( $# )); then
     grep -q "^launcher_class=com/apple/android/music/common/MainActivity$" "$TMP/log"
     grep -q "^launcher_oncreate_found=yes$" "$TMP/log"
     grep -q "^window_presented=no$" "$TMP/log"
+    grep -qx "window_views=0" "$TMP/log"
+    grep -qx "window_content=no" "$TMP/log"
+    grep -qx "window_rendered=no" "$TMP/log"
+    grep -qx "app_directories=ready" "$TMP/log"
     grep -q "^native_inventory_valid=25$" "$TMP/log"
     grep -q '^apple_application_found=pass$' "$TMP/log"
     grep -q '^native_inventory=complete$' "$TMP/log"
@@ -147,14 +152,14 @@ if (( $# )); then
 else
     grep -q '^apple_startup=skip_missing_dex$' "$TMP/log"
 fi
-grep -E '^(dex_jni|guest_exception_at|package_version_code|elf_dependency|guest_open|preferences_open|worker_queued|application_class_init|unimplemented_external|lifecycle=|launcher_|window_presented|ndk_|support_|xml_|apple_|load_library_request=)' "$TMP/log" | grep -Ev '^(ndk|support|xml)_(import|call)='
+grep -E '^(dex_jni|guest_exception_at|package_version_code|elf_dependency|guest_open|preferences_open|worker_queued|application_class_init|unimplemented_external|lifecycle=|launcher_|app_directories|window_|ndk_|support_|xml_|apple_|load_library_request=)' "$TMP/log" | grep -Ev '^(ndk|support|xml)_(import|call)='
 "$TMP/console" > "$TMP/mock-screen" 2> "$TMP/mock-errors" || { cat "$TMP/mock-errors"; exit 1; }
 log=switch/lunaria-probe/probe.log
 if (( $# )); then grep -q "^icon_frame=pass side=96$" "$log"; fi
 for field in jni_registered_roundtrip nro_entry thread dex_parser dex_execute dex_native bionic_selftest java_load_library controller_a; do
     grep -q "^${field}=pass$" "$log"
 done
-diff <(grep -E '^(dex_jni|guest_exception_at|package_version_code|application_class_init|lifecycle=|launcher_|window_presented|jni_arm64_dalvik|loader_missing|ndk_|apple_|xml_|support_|load_library_request=)' "$TMP/log") <(grep -E '^(dex_jni|guest_exception_at|package_version_code|application_class_init|lifecycle=|launcher_|window_presented|jni_arm64_dalvik|loader_missing|ndk_|apple_|xml_|support_|load_library_request=)' "$log")
+diff <(grep -E '^(dex_jni|guest_exception_at|package_version_code|application_class_init|lifecycle=|launcher_|app_directories|window_|jni_arm64_dalvik|loader_missing|ndk_|apple_|xml_|support_|load_library_request=)' "$TMP/log") <(grep -E '^(dex_jni|guest_exception_at|package_version_code|application_class_init|lifecycle=|launcher_|app_directories|window_|jni_arm64_dalvik|loader_missing|ndk_|apple_|xml_|support_|load_library_request=)' "$log")
 grep '^pcm_' "$log"
 grep -q '^pcm_result=drained$' "$log"
 grep -q '^pcm_result=cancelled$' "$log"

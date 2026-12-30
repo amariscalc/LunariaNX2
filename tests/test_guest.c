@@ -125,6 +125,9 @@ static void test_private_files(struct dvm *vm)
 #define PATH(name) a[0].l=dvm_new_string(vm,name);CALL(ctx,"getFileStreamPath","(Ljava/lang/String;)Ljava/io/File;",1)
 #define OUTPUT(name,mode) a[0].l=dvm_new_string(vm,name);a[1].i=mode;CALL(ctx,"openFileOutput","(Ljava/lang/String;I)Ljava/io/FileOutputStream;",2)
 #define INPUT(name) a[0].l=dvm_new_string(vm,name);CALL(ctx,"openFileInput","(Ljava/lang/String;)Ljava/io/FileInputStream;",1)
+    assert(android_app_dirs(fs,t.package));
+    assert(!android_app_dirs(fs,"../escape"));
+    assert(android_file_access(fs,"/data/data/example.test/files",7));
     PATH("state");dvm_ref target=v.l;
     assert(!strcmp(file_path(vm,target),"/data/user/0/example.test/files/state"));
     CALL(target,"createNewFile","()Z",0);assert(v.i);
@@ -139,6 +142,19 @@ static void test_private_files(struct dvm *vm)
     }
     CALL(ctx,"getFilesDir","()Ljava/io/File;",0);dvm_ref dir=v.l;
     CALL(dir,"delete","()Z",0);assert(!v.i);
+    CALL(dir,"canWrite","()Z",0);assert(v.i);
+    CALL(target,"canExecute","()Z",0);assert(!v.i);
+    CALL(target,"list","()[Ljava/lang/String;",0);assert(!v.l);
+    CALL(ctx,"fileList","()[Ljava/lang/String;",0);assert(dvm_array_length(vm,v.l)==2);
+    CALL(dir,"listFiles","()[Ljava/io/File;",0);assert(dvm_array_length(vm,v.l)==2);
+    dvm_ref *children=dvm_array_data(vm,v.l);
+    assert(!strcmp(file_path(vm,children[0]),file_path(vm,target)));
+    assert(!strcmp(file_path(vm,children[1]),file_path(vm,temp)));
+    assert(android_file_length(fs,"/data/data/example.test/files/tmp")==2);
+    assert(!android_file_access(fs,"/data/data/second.test/files",4));
+    a[0].l=dvm_new_string(vm,"example.db");
+    CALL(ctx,"getDatabasePath","(Ljava/lang/String;)Ljava/io/File;",1);
+    assert(!strcmp(file_path(vm,v.l),"/data/user/0/example.test/databases/example.db"));
     a[0].l=dir;CALL(temp,"renameTo","(Ljava/io/File;)Z",1);assert(!v.i);
     a[0].l=target;CALL(temp,"renameTo","(Ljava/io/File;)Z",1);assert(v.i);
     CALL(temp,"exists","()Z",0);assert(!v.i);
@@ -163,6 +179,7 @@ static void test_private_files(struct dvm *vm)
 #undef INPUT
 #undef OUTPUT
     android_destroy(fs);
+    puts("PASS private directory aliases, permissions, listings and database paths");
     puts("PASS private Context streams, package isolation, file replacement, retained readers and invalid names");
 }
 
@@ -331,7 +348,58 @@ static void test_reflection(struct dvm *vm)
 #undef REFLECT
     puts("PASS reflection, class fields, typed guest CAS, invalid offsets and type mismatch");
 }
-int main(void)
+static bool verify_frame(const uint8_t *rgba,unsigned w,unsigned h,void *context)
+{
+    assert(w==1280 && h==720);
+    assert(!memcmp(rgba,"\x20\xd0\x90\xff",4));
+    assert(!memcmp(rgba+w*8*4,"\xff\xff\xff\xff",4));
+    assert(!memcmp(rgba+w*48*4,"\x10\x20\x40\xff",4));
+    ++*(int *)context;
+    return *(int *)context==2;
+}
+static void test_activity(const char *dex,const char *app)
+{
+    struct startup_trace t={.log=stderr};
+    struct dvm_hooks hooks={.user=&t,.call_external=report_external,.get_external_static=java_static};
+    struct dvm *vm=dvm_create(&hooks);assert(vm);
+    t.jni=calloc(1,sizeof *t.jni);assert(t.jni);t.jni->vm=vm;
+    assert(dvm_add_dex(vm,app) && dvm_add_dex(vm,dex));
+    LaunchInfo launch={.package="probe.test",.application="probe/Application",.activity="probe/Window"};
+    assert(!strcmp(run_activity(vm,&t,&launch),"blocked_application"));
+    assert(!t.activity && !t.window);
+    struct dvm_class *application=dvm_find_class(vm,launch.application);
+    assert(application && dvm_init_class(vm,application));
+    const char *result=run_application(vm,&t,application,&launch);
+    assert(t.initialized && t.attached && t.created && t.super_created);
+    fprintf(stderr,"view_test=%s\n",result);
+    assert(t.activity_created && t.activity_super && t.window && t.window->count==3 && !t.external_calls);
+    t.log=NULL;
+    int submitted=0;
+    assert(!submit_activity(&t,NULL,NULL));
+    assert(!submit_activity(&t,verify_frame,&submitted) && submitted==1);
+    assert(submit_activity(&t,verify_frame,&submitted) && submitted==2);
+    GuestWindow *w=t.window;
+    uint8_t small[48][256];
+    memset(small,0x55,sizeof small);
+    assert(!window_draw(w,*small,60,48,239));
+    assert(window_draw(w,*small,60,48,256));
+    for (unsigned y=0;y<48;y++)
+        for (unsigned x=240;x<256;x++) assert(small[y][x]==0x55);
+    GuestView *root=&w->nodes[w->root],*bar=&w->nodes[root->first];
+    bar->visibility=4;
+    assert(window_draw(w,*small,60,48,256) && small[0][0]==16 && small[8][0]==255);
+    bar->visibility=8;
+    assert(window_draw(w,*small,60,48,256) && small[0][0]==255);
+    bar->visibility=0;bar->background=0x80000000;
+    assert(window_draw(w,*small,60,48,256) && small[0][0]==8);
+    Value a={.l=bar->ref},out={0};
+    assert(!android_views(&t,vm,"android/view/ViewGroup","addView","(Landroid/view/View;)V",root->ref,&a,1,&out));
+    root->visibility=8;
+    assert(!submit_activity(&t,verify_frame,&submitted) && submitted==2);
+    free(w);dvm_destroy(vm);free(t.jni);
+    puts("PASS synthetic DEX Application and Activity, setContentView, layout, text, clipping, alpha and frame submission gates");
+}
+int main(int argc,char **argv)
 {
     struct dvm_hooks hooks={0};
     struct dvm *vm=dvm_create(&hooks);assert(vm);
@@ -340,5 +408,6 @@ int main(void)
     test_prefs(vm);
     test_thread(vm);
     test_reflection(vm);
+    assert(argc==3);test_activity(argv[1],argv[2]);
     free(jni);dvm_destroy(vm);
 }

@@ -1,4 +1,5 @@
 #include "manifest.h"
+#include "window.h"
 #include "dvm/dvm_internal.h"
 #include "android_elf.h"
 #include <dirent.h>
@@ -79,6 +80,8 @@ bool probe_elf(const char *path, FILE *log);
 #include <stdlib.h>
 #include "app_jni.inc"
 struct startup_trace {
+    GuestWindow *window;
+    bool activity_initialized,activity_super;
     AppJNI *jni;
     dvm_ref streams[2],application,base,activity;
     dvm_ref booleans[2],runtime,units[7],locale_root;
@@ -184,6 +187,10 @@ static bool load_library(struct startup_trace *trace, struct dvm *vm, dvm_ref na
                                      ndk_initialize(im,trace->log);
                     printf("NDK constructors (%u) under ARM64 interpreter: %s\n",
                            report.constructors,initialized?"RETURNED":"BLOCKED");
+                    if (initialized && trace->launch) {
+                        initialized=android_app_dirs(ndk_runtime(im),trace->launch->package);
+                        if (trace->log) fprintf(trace->log,"app_directories=%s\n",initialized?"ready":"failed");
+                    }
                     if (initialized) {
                         trace->cxx=im;
                         status="initialized_cxx";
@@ -263,6 +270,7 @@ static bool system_property(struct startup_trace *trace,struct dvm *vm,
 #include "java_core.inc"
 #include "java_pool.inc"
 #include "android_context.inc"
+#include "android_views.inc"
 #include "java_util.inc"
 #include "android_prefs.inc"
 #include "android_looper.inc"
@@ -303,6 +311,7 @@ static bool report_external(void *user, struct dvm *vm, const char *cls,
     if (android_package(trace,vm,method,self,args,nargs,out)) return true;
     if (prefs(trace,vm,cls,method,self,args,nargs,out)) return true;
     if (java_files(trace,vm,cls,method,sig,self,args,nargs,out)) return true;
+    if (android_views(trace,vm,cls,method,sig,self,args,nargs,out)) return true;
     if (android_context(trace,vm,cls,method,sig,self,args,nargs,out)) return true;
     if (java_pattern(vm,cls,method,self,args,nargs,out)) return true;
     if (java_util(vm,cls,method,sig,self,args,nargs,out)) return true;
@@ -400,7 +409,7 @@ void probe_android_inventory(FILE *log)
 }
 
 #include "app_lifecycle.inc"
-void probe_apple_startup(FILE *log)
+void probe_startup_display(FILE *log,PresentFrame show,void *context)
 {
     const char *paths[] = {ROOT "apple/classes.dex", ROOT "apple/classes2.dex",
                            ROOT "apple/classes3.dex", ROOT "apple/classes4.dex", ROOT "apple/classes5.dex"};
@@ -475,6 +484,8 @@ void probe_apple_startup(FILE *log)
                 dvm_describe_exception(vm,dvm_exception(vm),detail,sizeof detail);
         }
     }
+    submit_activity(&trace,show,context);
+    free(trace.window);
     if (trace.first_failure[0] && !detail[0])
         snprintf(detail,sizeof detail,"%s",trace.first_failure);
     if (trace.first_failure[0] && log) fprintf(log,"first_external_failure=%s\n",trace.first_failure);
@@ -487,7 +498,7 @@ void probe_apple_startup(FILE *log)
         fprintf(log,"apple_startup=%s\napple_detail=%s\n",status,detail);
         fprintf(log,"apple_transitive_loaded=%u\n",trace.dependencies);
         fprintf(log,"apple_loads_returned=%u\n",trace.successful_requests);
-        fprintf(log,"apple_external_unhandled=%u\napple_oncreate_called=%s\napple_created=%s\nlauncher_oncreate_called=%s\nlauncher_created=%s\nwindow_presented=no\n",
+        fprintf(log,"apple_external_unhandled=%u\napple_oncreate_called=%s\napple_created=%s\nlauncher_oncreate_called=%s\nlauncher_created=%s\n",
             trace.external_calls,trace.oncreate?"yes":"no",trace.created?"yes":"no",
             trace.activity_called?"yes":"no",trace.activity_created?"yes":"no");
         fprintf(log,"apple_elf_inspected=%u\napple_elf_missing=%u\n",
@@ -498,4 +509,9 @@ void probe_apple_startup(FILE *log)
     free(trace.jni);
     ndk_discard(trace.xml);
     ndk_discard(trace.cxx);
+}
+
+void probe_apple_startup(FILE *log)
+{
+    probe_startup_display(log,NULL,NULL);
 }

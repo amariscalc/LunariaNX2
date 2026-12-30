@@ -92,3 +92,4 @@ bool icon_render(const Icon *icon,uint8_t *frame,unsigned w,unsigned h,size_t st
     }
     return true;
 }
+#include "window_draw.inc"

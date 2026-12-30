@@ -9,6 +9,21 @@ static bool lifecycle_call(struct dvm *vm,struct startup_trace *trace,struct dvm
     if (trace->log) fprintf(trace->log,"lifecycle=%s.%s%s result=%s\n",cls->name,name,signature,ok?"returned":"blocked");
     return ok;
 }
+static const char *run_activity(struct dvm *vm,struct startup_trace *trace,const LaunchInfo *launch)
+{
+    if (!trace->created || dvm_exception(vm) || trace->external_calls) return "blocked_application";
+    struct dvm_class *target=dvm_find_class(vm,launch->activity);
+    if (!target || !dvm_init_class(vm,target) || trace->external_calls) return "blocked_launcher_class";
+    trace->activity=dvm_new_object(vm,target);
+    if (!trace->activity || !lifecycle_call(vm,trace,target,trace->activity,"<init>","()V",0,0))
+        return "blocked_launcher_constructor";
+    trace->activity_called=true;
+    if (!lifecycle_call(vm,trace,target,trace->activity,"onCreate","(Landroid/os/Bundle;)V",1,0))
+        return "blocked_launcher_oncreate";
+    if (!trace->activity_super) return "blocked_launcher_super";
+    trace->activity_created=true;
+    return "launcher_oncreate_returned";
+}
 static const char *run_application(struct dvm *vm,struct startup_trace *trace,
         struct dvm_class *cls,const LaunchInfo *launch)
 {
@@ -29,14 +44,5 @@ static const char *run_application(struct dvm *vm,struct startup_trace *trace,
     trace->oncreate=true;
     if (!lifecycle_call(vm,trace,cls,application,"onCreate","()V",0,0)) return "blocked_application_oncreate";
     trace->created=true;
-    struct dvm_class *target=dvm_find_class(vm,launch->activity);
-    if (!target || !dvm_init_class(vm,target) || trace->external_calls) return "blocked_launcher_class";
-    trace->activity=dvm_new_object(vm,target);
-    if (!trace->activity || !lifecycle_call(vm,trace,target,trace->activity,"<init>","()V",0,0))
-        return "blocked_launcher_constructor";
-    trace->activity_called=true;
-    if (!lifecycle_call(vm,trace,target,trace->activity,"onCreate","(Landroid/os/Bundle;)V",1,0))
-        return "blocked_launcher_oncreate";
-    trace->activity_created=true;
-    return "launcher_oncreate_returned";
+    return run_activity(vm,trace,launch);
 }

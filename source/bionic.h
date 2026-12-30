@@ -57,3 +57,6 @@ bool android_file_delete(AndroidRuntime *,const char *);
 size_t android_file_length(AndroidRuntime *,const char *);
 int android_file_create(AndroidRuntime *,const char *);
 bool android_canonical_path(AndroidRuntime *,const char *,char *,size_t);
+bool android_app_dirs(AndroidRuntime *,const char *);
+bool android_file_access(AndroidRuntime *,const char *,unsigned);
+int android_file_children(AndroidRuntime *,const char *,const char **,unsigned);

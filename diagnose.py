@@ -14,7 +14,8 @@ STEPS = (
 
 def diagnose(lines):
     fields = {}
-    allowed = {key for key, _ in STEPS} | {"apple_startup", "dex_jni_status"}
+    display = {"window_content", "window_rendered"}
+    allowed = {key for key, _ in STEPS} | {"apple_startup", "dex_jni_status"} | display
     for line in lines:
         key, sep, value = line.rstrip("\r\n").partition("=")
         if not sep or key not in allowed:
@@ -32,6 +33,20 @@ def diagnose(lines):
         return 2, "El registro de arranque está incompleto."
     if values != sorted(values, reverse=True):
         return 2, "El registro contiene fases incompatibles."
+    if fields.keys() & display:
+        content = fields.get("window_content")
+        drawn = fields.get("window_rendered")
+        if content not in ("yes", "no") or drawn not in ("yes", "no"):
+            return 2, "Faltan datos de la ventana."
+        if ((drawn == "yes" and (content != "yes" or fields["launcher_created"] != "yes"))
+                or (values[-1] == "yes" and drawn != "yes")):
+            return 2, "El registro de presentación contradice el estado de la actividad."
+        if fields["launcher_created"] == "yes" and values[-1] == "no":
+            if content == "no":
+                return 3, "La actividad terminó onCreate sin una vista de contenido compatible."
+            if drawn == "no":
+                return 3, "Se registró contenido pero no se pudo dibujar la vista."
+            return 3, "Fotograma generado en memoria. Presentación en pantalla pendiente."
     if "no" not in values:
         if status.startswith(("blocked_", "skip_", "invalid_", "fail_")) or status.endswith("_failed"):
             return 2, "El estado de bloqueo contradice la ventana presentada."

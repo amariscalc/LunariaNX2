@@ -9,7 +9,7 @@ import minimal
 
 def start():
     root = Path(__file__).resolve().parent
-    print("Lunaria NX2 0.23.0 | Preparación local")
+    print("Lunaria NX2 0.24.0 | Preparación local")
     print("0. Preparar Apple Music sin Android (por defecto)\n1. Validar APKM o XAPK sin consola\n2. Prueba opcional con Ouncarium: instalar y abrir\n3. Ouncarium: abrir sin instalar")
     mode = {"0": "minimal", "1": "check", "2": "install", "3": "open"}.get(input("> ").strip() or "0")
     if not mode:
@@ -37,7 +37,7 @@ def start():
                 print("No se pudo preparar la app:", exc)
                 return 1
             print("APK preparados:", profile["apk_bytes"], "bytes en", dest)
-            print("Copia stage a la SD junto al diagnóstico 0.23.0 compilado con zlib.")
+            print("Copia stage a la SD junto al diagnóstico 0.24.0 compilado con zlib.")
             return 0
         args.append(str(xapk.resolve()))
     if mode not in ("check", "minimal"):

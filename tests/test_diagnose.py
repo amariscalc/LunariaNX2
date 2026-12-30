@@ -19,3 +19,11 @@ assert diagnose([])[0] == 2
 lines[2] = "apple_created=no"
 assert diagnose(lines)[0] == 2
 print("PASS launch milestones, incomplete, duplicate and contradictory logs")
+ready = ["apple_startup=launcher_oncreate_returned"] + [k+"=yes" for k,_ in STEPS[:-1]]
+for content, drawn, shown, expected in (
+    ("no","no","no",3), ("yes","no","no",3), ("yes","yes","no",3),
+    ("yes","yes","yes",0), ("no","yes","yes",2), ("yes","no","yes",2),
+):
+    assert diagnose(ready+["window_content="+content, "window_rendered="+drawn,
+                           "window_presented="+shown])[0]==expected
+print("PASS content, offscreen and presentation status consistency")
