@@ -84,7 +84,17 @@ bool probe_elf(const char *path, FILE *log);
 
 #include <stdlib.h>
 #include "app_jni.inc"
+typedef struct {
+    struct dvm_class *cls;
+    dvm_ref ref,info,bundle;
+    bool attached,returned,installed;
+} ProviderState;
 struct startup_trace {
+    ProviderState providers[MAX_PROVIDERS];
+    dvm_ref service_info[MAX_SERVICES],service_bundle[MAX_SERVICES];
+    dvm_ref callbacks[2][32];unsigned callback_count[2];
+    const char *provider_mode;
+    AppFile *arsc;dvm_ref res,user_manager;
     BootControl *control;
     GuestWindow *window;
     bool activity_initialized,activity_super;
@@ -285,6 +295,10 @@ static bool system_property(struct startup_trace *trace,struct dvm *vm,
 #include "android_prefs.inc"
 #include "android_looper.inc"
 #include "android_package.inc"
+static bool lifecycle_call(struct dvm *,struct startup_trace *,struct dvm_class *,
+    dvm_ref,const char *,const char *,int,dvm_ref);
+#include "android_providers.inc"
+#include "android_resources.inc"
 #include "java_reflect.inc"
 #include "java_pattern.inc"
 static bool report_external(void *user, struct dvm *vm, const char *cls,
@@ -318,6 +332,8 @@ static bool report_external(void *user, struct dvm *vm, const char *cls,
     if (android_looper(vm,cls,method,sig,self,args,nargs,out)) return true;
     if (java_reflect(vm,cls,method,self,args,nargs,out)) return true;
     if (java_pool(vm,cls,method,self,args,nargs,out)) return true;
+    if (resource_api(trace,vm,method,sig,self,args,out)) return true;
+    if (provider_api(trace,vm,cls,method,sig,self,args,nargs,out)) return true;
     if (android_package(trace,vm,method,self,args,nargs,out)) return true;
     if (prefs(trace,vm,cls,method,self,args,nargs,out)) return true;
     if (java_files(trace,vm,cls,method,sig,self,args,nargs,out)) return true;
@@ -447,6 +463,19 @@ void probe_startup_display(FILE *log,PresentFrame show,void *context,BootControl
         if (!control) printf("APK %s | SDK %u - %u\n", launch.version, launch.min_sdk, launch.target_sdk);
     }
     struct startup_trace trace = {.control=control, .log = log, .launch = apk_active()?&launch:NULL};
+#ifndef __SWITCH__
+    trace.provider_mode=getenv("LUNARIA_PROVIDERS");
+    if (trace.provider_mode && !*trace.provider_mode) trace.provider_mode=NULL;
+#else
+    if (app_exists(ROOT "providers.flag")) trace.provider_mode="all";
+#endif
+    if (log && trace.launch) {
+        fprintf(log,"provider_mode=%s\n",!trace.provider_mode?"inventory":!strcmp(trace.provider_mode,"all")?"all":"isolated");
+        for (unsigned i=0;i<launch.provider_count;i++) {
+            const ProviderDecl *p=&launch.providers[i];
+            fprintf(log,"provider_decl=%s order=%d metadata=%u enabled=%d\n",p->name,p->order,p->count,p->enabled);
+        }
+    }
     struct dvm_hooks hooks = {.user=&trace,.call_external=report_external,.call_native=java_native,.get_external_static=java_static};
     struct dvm *vm = dvm_create(&hooks);
     if (!vm) {
@@ -534,6 +563,7 @@ void probe_startup_display(FILE *log,PresentFrame show,void *context,BootControl
         fflush(log);
     }
     dvm_destroy(vm);
+    app_close(trace.arsc);
     free(trace.jni);
     ndk_discard(trace.xml);
     ndk_discard(trace.cxx);

@@ -1,5 +1,5 @@
 /* Bounded ASCII literal + captured decimal sequence + literal pattern. */
-typedef struct { size_t prefix,suffix;char single;char literal[]; } DecimalPattern;
+typedef struct { size_t prefix,suffix;char single;bool lazy;char literal[]; } DecimalPattern;
 typedef struct { dvm_ref pattern,text;size_t first,last,next; bool matched; } DecimalMatcher;
 static bool java_pattern(struct dvm *vm,const char *cls,const char *method,dvm_ref self,
                          const union dvm_value *args,int nargs,union dvm_value *out)
@@ -13,6 +13,24 @@ static bool java_pattern(struct dvm *vm,const char *cls,const char *method,dvm_r
                 DecimalPattern *p=obj?calloc(1,sizeof *p):NULL;
                 if (!p) return false;
                 p->single=expr[1];obj->data=p;return true;
+            }
+            /* Literal punctuation surrounding a reluctant wildcard capture. */
+            const char *wild=expr?strstr(expr,"(.*?)"):NULL;
+            if (wild && wild>expr && wild[5] && strlen(expr)<=256) {
+                char buf[257];size_t used=0,prefix=0;
+                for (const char *q=expr;*q;q++) {
+                    if (q==wild) {prefix=used;q+=4;continue;}
+                    if (*q=='\\' && ispunct((unsigned char)q[1])) q++;
+                    else if (strchr("[]{}.*+?()^$|\\",*q) || (unsigned char)*q>=128) return false;
+                    buf[used++]=*q;
+                }
+                if (!prefix || prefix>=used) return false;
+                out->l=dvm_new_object(vm,dvm_find_class_or_external(vm,cls));
+                struct dvm_object *obj=dvm__obj(vm,out->l);
+                DecimalPattern *p=obj?calloc(1,sizeof *p+used+1):NULL;
+                if (!p) return false;
+                p->lazy=true;p->prefix=prefix;p->suffix=used-prefix;
+                memcpy(p->literal,buf,used);obj->data=p;return true;
             }
             const char *digits=expr?strstr(expr,"(\\d+)"):NULL;
             if (!digits || strlen(expr)>4096) return false;
@@ -48,6 +66,19 @@ static bool java_pattern(struct dvm *vm,const char *cls,const char *method,dvm_r
             bool full=!strcmp(method,"matches");
             size_t n=strlen(text);
             m->matched=false;
+            if (p->lazy) {
+                if (n>65535 || strpbrk(text,"\r\n")) return false;
+                for (size_t j=0;j<n;j++) if ((unsigned char)text[j]>=128) return false;
+                for (size_t j=full?0:m->next;j+p->prefix+p->suffix<=n;j++) {
+                    if (full && j) break;
+                    if (memcmp(text+j,p->literal,p->prefix)) continue;
+                    size_t start=j+p->prefix;
+                    const char *end=full?text+n-p->suffix:strstr(text+start,p->literal+p->prefix);
+                    if (!end || memcmp(end,p->literal+p->prefix,p->suffix)) break;
+                    m->first=start;m->last=end-text;m->next=m->last+p->suffix;m->matched=true;break;
+                }
+                out->i=m->matched;return true;
+            }
             if (p->single) {
                 size_t start=full?0:m->next;
                 const char *hit=start<n?strchr(text+start,p->single):NULL;

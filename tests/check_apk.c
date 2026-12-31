@@ -17,6 +17,19 @@ int main(int argc, char **argv)
     assert(!strcmp(info.activity,"com/apple/android/music/common/MainActivity"));
     assert(!strcmp(info.application,"com/apple/android/music/AppleMusicApplication"));
     bool modern=!strcmp(argv[1],"apk_7_1_0");
+    if (modern) {
+        assert(info.provider_count==6 && info.metadata_count>=5 && info.service_count>0);
+        assert(info.providers[0].order==100 && !strcmp(info.providers[0].name,"com/google/firebase/provider/FirebaseInitProvider"));
+        assert(info.providers[1].grant && !info.providers[1].exported);
+        assert(info.providers[4].count==4 && !strcmp(info.providers[4].name,"androidx/startup/InitializationProvider"));
+        for (unsigned j=0;j<4;j++) {
+            ProviderMeta *meta=&info.metadata[info.providers[4].first+j];
+            assert(meta->type==3 && !strcmp(meta->value,"androidx.startup"));
+        }
+    }
+    AppFile *res=app_open(ROOT "apple/resources.arsc");
+    assert(res && res->length>12 && res->data[0]==2);
+    app_close(res);
     unsigned dex_count=modern?5:4;
     assert(info.min_sdk==(modern?32u:30u) && info.target_sdk==36 && info.version_code==(modern?1635u:1626u));
     assert(!manifest_parse(manifest->data,manifest->length-1,&info));

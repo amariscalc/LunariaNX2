@@ -42,6 +42,8 @@ bool manifest_parse(Bytes data,size_t length,LaunchInfo *out)
     if (!out || !data || length<8 || u32(data)!=0x00080003 || u32(data+4)!=length) return false;
     *out=(LaunchInfo){0};
     Bytes pool=NULL;
+    unsigned app_depth=0,provider_depth=0,service_depth=0;
+    ProviderDecl *provider=NULL;
     unsigned stack[64],depth=0,activity=0,filter=0;
     char current[256]="";
     bool main=false,launcher=false;
@@ -60,6 +62,9 @@ bool manifest_parse(Bytes data,size_t length,LaunchInfo *out)
                 if (main && launcher && !*out->activity) strcpy(out->activity,current);
                 filter=0;
             }
+            if (depth==service_depth) service_depth=0;
+            if (depth==provider_depth) { provider=NULL;provider_depth=0; }
+            if (depth==app_depth) app_depth=0;
             if (depth==activity) activity=0;
             depth--;
         } else if (type==0x102) {
@@ -69,6 +74,27 @@ bool manifest_parse(Bytes data,size_t length,LaunchInfo *out)
             char tag[128],name[256]="";
             stack[depth++]=u32(p+20);
             if (!string_at(pool,u32(p+20),tag,sizeof tag)) return false;
+            bool declaring=app_depth && depth==app_depth+1 && !strcmp(tag,"provider");
+            bool service=app_depth && depth==app_depth+1 && !strcmp(tag,"service");
+            if (service) {
+                if (out->service_count>=MAX_SERVICES) return false;
+                service_depth=depth;
+                out->services[out->service_count++].first=out->metadata_count;
+            }
+            ProviderMeta *meta=NULL;
+            if (declaring) {
+                if (out->provider_count>=MAX_PROVIDERS) return false;
+                provider=&out->providers[out->provider_count++];
+                provider_depth=depth;
+                provider->enabled=true;
+                provider->first=out->metadata_count;
+            } else if (((provider && depth==provider_depth+1) || (service_depth && depth==service_depth+1)) &&
+                       !strcmp(tag,"meta-data")) {
+                if (out->metadata_count>=MAX_PROVIDER_META) return false;
+                meta=&out->metadata[out->metadata_count++];
+                if (provider) provider->count++;
+                else out->services[out->service_count-1].count++;
+            }
             for (unsigned i=0;i<count;i++) {
                 Bytes a=p+start+20*i;
                 char key[128];
@@ -79,6 +105,21 @@ bool manifest_parse(Bytes data,size_t length,LaunchInfo *out)
                     if (!strcmp(key,"minSdkVersion")) out->min_sdk=v;
                     if (!strcmp(key,"targetSdkVersion")) out->target_sdk=v;
                 }
+                if (declaring) {
+                    if (!strcmp(key,"authorities") && (a[15]!=3 || !string_at(pool,v,provider->authority,sizeof provider->authority))) return false;
+                    if (!strcmp(key,"process") && (a[15]!=3 || !string_at(pool,v,provider->process,sizeof provider->process))) return false;
+                    if (!strcmp(key,"initOrder")) provider->order=(int32_t)v;
+                    if (!strcmp(key,"enabled")) {
+                        if (a[15]!=18) return false;
+                        provider->enabled=v!=0;
+                    }
+                    if (!strcmp(key,"exported")) provider->exported=v!=0;
+                    if (!strcmp(key,"grantUriPermissions")) provider->grant=v!=0;
+                }
+                if (meta && (!strcmp(key,"resource") || !strcmp(key,"value"))) {
+                    meta->type=a[15];meta->data=v;
+                    if (a[15]==3 && !string_at(pool,v,meta->value,sizeof meta->value)) return false;
+                }
                 if (a[15]!=3) continue;
                 if (!strcmp(key,"name") && !string_at(pool,v,name,sizeof name)) return false;
                 if (!strcmp(tag,"manifest")) {
@@ -86,7 +127,22 @@ bool manifest_parse(Bytes data,size_t length,LaunchInfo *out)
                     if (!strcmp(key,"versionName") && !string_at(pool,v,out->version,sizeof out->version)) return false;
                 }
             }
-            if (!strcmp(tag,"application")) strcpy(out->application,name);
+            if (depth==2 && !strcmp(tag,"application")) {
+                app_depth=depth;
+                strcpy(out->application,name);
+            }
+            if (declaring) {
+                if (!*provider->authority || !qualify(name,out->package)) return false;
+                strcpy(provider->name,name);
+            }
+            if (service) {
+                if (!qualify(name,out->package)) return false;
+                strcpy(out->services[out->service_count-1].name,name);
+            }
+            if (meta) {
+                if (!*name || !meta->type) return false;
+                strcpy(meta->key,name);
+            }
             if (!strcmp(tag,"activity")) { activity=depth; strcpy(current,name); }
             if (activity && depth==activity+1 && !strcmp(tag,"intent-filter")) {
                 filter=depth;
@@ -97,6 +153,15 @@ bool manifest_parse(Bytes data,size_t length,LaunchInfo *out)
                 if (!strcmp(tag,"category") && !strcmp(name,"android.intent.category.LAUNCHER")) launcher=true;
             }
         }
+    }
+    /* Stable order for equal priorities. Metadata stays indexed by declaration. */
+    for (unsigned i=1;i<out->provider_count;i++) {
+        ProviderDecl item=out->providers[i];
+        unsigned j=i;
+        while (j && out->providers[j-1].order<item.order) {
+            out->providers[j]=out->providers[j-1];j--;
+        }
+        out->providers[j]=item;
     }
     return !depth && !strcmp(out->package,"com.apple.android.music") && ((!strcmp(out->version,"7.0.3") && out->version_code==1626) ||
             (!strcmp(out->version,"7.1.0") && out->version_code==1635)) &&

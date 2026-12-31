@@ -35,6 +35,25 @@ static bool android_context(struct startup_trace *trace,struct dvm *vm,const cha
         }
     }
     if (!self || !trace->jni || strncmp(cls,"android/",8)) return false;
+    if (trace->provider_mode && trace->attached && trace->launch && trace->cxx) {
+        if ((self==trace->application || self==trace->base) && !strcmp(method,"getSystemService") &&
+            !strcmp(sig,"(Ljava/lang/Class;)Ljava/lang/Object;")) {
+            struct dvm_object *type=dvm__obj(vm,args[0].l);
+            if (!type || !type->klass || strcmp(type->klass->name,"android/os/UserManager")) return false;
+            if (!trace->user_manager) {
+                trace->user_manager=dvm_new_object(vm,type->klass);
+                if (trace->user_manager) dvm_pin(vm,trace->user_manager);
+            }
+            out->l=trace->user_manager;return out->l!=0;
+        }
+        if (self==trace->user_manager && !strcmp(method,"isUserUnlocked") && !strcmp(sig,"()Z")) {
+            /* The virtual user has no separate direct-boot phase. Check private storage availability. */
+            char path[192];
+            snprintf(path,sizeof path,"/data/user/0/%s/files",trace->launch->package);
+            out->i=android_file_mode(ndk_runtime(trace->cxx),path,false)==0040000;
+            return true;
+        }
+    }
     if (!strcmp(cls,"android/database/sqlite/SQLiteOpenHelper")) {
         /* Opening a connection is deferred until getReadable/WritableDatabase. */
         typedef struct {dvm_ref context,name,factory;int version;bool wal;} Helper;
@@ -71,6 +90,28 @@ static bool android_context(struct startup_trace *trace,struct dvm *vm,const cha
         if (!trace->attached || !trace->initialized || trace->super_created) return false;
         trace->super_created=true;
         return true;
+    }
+    if (trace->attached && self==trace->application && nargs==1 && args[0].l) {
+        const char *names[][2]={{"registerActivityLifecycleCallbacks","unregisterActivityLifecycleCallbacks"},
+                                 {"registerComponentCallbacks","unregisterComponentCallbacks"}};
+        const char *types[]={"(Landroid/app/Application$ActivityLifecycleCallbacks;)V",
+                             "(Landroid/content/ComponentCallbacks;)V"};
+        for (unsigned k=0;k<2;k++) {
+            if (strcmp(sig,types[k])) continue;
+            unsigned *count=&trace->callback_count[k];
+            dvm_ref *refs=trace->callbacks[k];
+            if (!strcmp(method,names[k][0])) {
+                if (*count>=32) return false;
+                dvm_pin(vm,args[0].l);refs[(*count)++]=args[0].l;return true;
+            }
+            if (!strcmp(method,names[k][1])) {
+                for (unsigned j=0;j<*count;j++) if (refs[j]==args[0].l) {
+                    dvm_unpin(vm,refs[j]);
+                    --*count;memmove(refs+j,refs+j+1,(*count-j)*sizeof *refs);break;
+                }
+                return true;
+            }
+        }
     }
     if (!trace->attached || nargs) return false;
     if (!strcmp(method,"getContentResolver") && !strcmp(sig,"()Landroid/content/ContentResolver;")) {

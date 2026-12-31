@@ -461,6 +461,7 @@ static void test_activity(const char *dex,const char *app)
     free(w);dvm_destroy(vm);free(t.jni);
     puts("PASS synthetic DEX Application and Activity, setContentView, layout, text, clipping, alpha and frame submission gates");
 }
+#include "providers.inc"
 int main(int argc,char **argv)
 {
     struct dvm_hooks hooks={0};
@@ -471,6 +472,7 @@ int main(int argc,char **argv)
     test_thread(vm);
     test_adapters(jni);
     test_reflection(vm);
+    test_providers(vm);
     assert(argc==3);test_activity(argv[1],argv[2]);
     free(jni);dvm_destroy(vm);
 }

@@ -1,5 +1,13 @@
 # Uso y límites de Lunaria NX2
 
+## Prueba de proveedores en 0.28.0
+
+En Linux, usa `LUNARIA_PROVIDERS=all` delante del comando de arranque para instalar en orden los proveedores habilitados del proceso principal. Para probar uno por separado usa su nombre de clase con barras, tal como aparece en `provider_decl`. En Switch 2, el archivo vacío `/switch/lunaria-probe/providers.flag` activa la prueba conjunta. Sin ese archivo se mantiene el recorrido habitual.
+
+El registro distingue `provider_start`, `provider_oncreate` y `provider_installed`. Un fallo de la clase, el constructor, la conexión al contexto o el método de inicio detiene la prueba. El estado `isolated_provider_returned` indica que la prueba individual terminó. El código de salida 3 sigue indicando que no hay ventana.
+
+El lector de recursos admite cadenas directas de la configuración predeterminada del APK base. El puente admite metadatos de proveedores y servicios, registro de patrones URI, registro de callbacks y una parte de las colecciones y la reflexión de Java. No cubre todas las configuraciones de recursos, consultas de contenido, entrega de eventos ni ejecución de servicios Android.
+
 ## Comprobar el arranque en Linux o WSL
 
 Se necesitan Bash, Python 3.10 o posterior, GCC con pthreads, zlib de desarrollo y las herramientas de binutils. Desde la raíz del código usa tu copia local del APKM 7.1.0 (1635) o del XAPK 7.0.3 (1626).
@@ -29,7 +37,7 @@ El bucle principal comprueba el mando mientras el hilo de la aplicación ejecuta
 
 ### Comprobar los contadores
 
-En 0.27.1, `boot_final_loads`, `boot_final_jni` y `boot_jni_steps` se escriben después de esperar al hilo. El analizador compara estos valores con las cargas registradas, los retornos JNI y la suma de `dex_jni_steps`. La cifra de pasos de la pantalla final solo incluye las llamadas JNI desde Java. El contador de progreso durante el arranque también incluye la inicialización de bibliotecas. El valor exacto puede variar entre ejecuciones.
+Desde 0.27.1, `boot_final_loads`, `boot_final_jni` y `boot_jni_steps` se escriben después de esperar al hilo. El analizador compara estos valores con las cargas registradas, los retornos JNI y la suma de `dex_jni_steps`. La cifra de pasos de la pantalla final solo incluye las llamadas JNI desde Java. El contador de progreso durante el arranque también incluye la inicialización de bibliotecas. El valor exacto puede variar entre ejecuciones.
 
 ### Interpretar el primer fotograma
 
@@ -69,7 +77,7 @@ Antes de cada llamada nativa desde Java, Lunaria guarda `native_enter` en la SD.
 
 1. En Windows abre `Lunaria.cmd`, elige **0** y facilita la ruta del APKM o XAPK. En Linux o WSL utiliza la primera orden de abajo. Elige un destino nuevo. El preparador valida el perfil local, conserva las firmas y copia el APK base, ARM64 y una sola densidad.
 2. Para compilar ejecuta la segunda orden en Bash. Se requieren devkitA64, libounce y las herramientas de devkitPro, o una imagen local de Docker `ounce-devkit:latest` seleccionable con `OUNCE_IMAGE`. Se necesita zlib para el destino en `$DEVKITPRO/portlibs/switch` o en `ZLIB_ROOT`. Sin zlib, las pruebas básicas siguen disponibles y se bloquea la lectura del paquete.
-3. Tras una compilación correcta, extrae `build/Lunaria-NX2-0.27.1-SD.zip` en la raíz de la SD. Copia también el contenido de `stage/` a esa raíz para situar los APK en `/switch/lunaria-probe/apple/`. El ZIP para SD solo contiene el NRO y los cuatro archivos de prueba propios.
+3. Tras una compilación correcta, extrae `build/Lunaria-NX2-0.28.0-SD.zip` en la raíz de la SD. Copia también el contenido de `stage/` a esa raíz para situar los APK en `/switch/lunaria-probe/apple/`. El ZIP para SD solo contiene el NRO y los cuatro archivos de prueba propios.
 4. Abre **Lunaria NX2 Probe** en hbmenu. Conserva una copia de `/switch/lunaria-probe/probe.log` antes de reiniciar, ya que cada ejecución reemplaza el registro.
 
 ```bash

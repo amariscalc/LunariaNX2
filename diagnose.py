@@ -14,6 +14,7 @@ STEPS = (
 
 def diagnose(lines):
     fields = {}
+    provider = ""
     pending = ""
     last_call = None
     returned = 0
@@ -24,6 +25,8 @@ def diagnose(lines):
     allowed = {key for key, _ in STEPS} | {"apple_startup", "dex_jni_status", "jni_completed", "boot_cancelled", "boot_worker"} | display | final | {"apple_loads_returned"}
     for line in lines:
         key, sep, value = line.rstrip("\r\n").partition("=")
+        if sep and key == "provider_start" and re.fullmatch(r"[a-zA-Z0-9_/$]+", value):
+            provider = value.rsplit("/", 1)[-1]
         if sep and key == "dex_jni_steps":
             if not re.fullmatch(r"[0-9]{1,10}", value):
                 return 2, "Número de pasos ARM64 inválido."
@@ -95,6 +98,12 @@ def diagnose(lines):
         if status.startswith(("blocked_", "skip_", "invalid_", "fail_")) or status.endswith("_failed"):
             return 2, "El estado de bloqueo contradice la ventana presentada."
         return 0, "Ventana presentada. Inicio de sesión y reproducción sin comprobar."
+    if status in ("blocked_provider", "isolated_provider_returned"):
+        if "yes" in values:
+            return 2, "La prueba de proveedores contradice el estado de la aplicación."
+        if status == "isolated_provider_returned":
+            return 3, f"Prueba aislada completada para {provider}. No se ejecutó Application.onCreate."
+        return 3, f"Arranque detenido en el proveedor {provider or 'sin identificar'} antes de Application.onCreate."
     phase = STEPS[values.index("no")][1]
     result = f"Primera fase pendiente — {phase} ({status})."
     code = fields.get("dex_jni_status", "")
@@ -116,7 +125,7 @@ def diagnose(lines):
 def milestones(lines):
     # Exclude addresses, timings, private paths and nondeterministic instruction counts.
     keys = {"manifest_version", "package_mode", "load_library_request", "application_class_init",
-            "lifecycle", "native_enter", "dex_jni", "dex_jni_status", "apple_startup",
+            "provider_start", "provider_oncreate", "provider_installed", "lifecycle", "native_enter", "dex_jni", "dex_jni_status", "apple_startup",
             "window_rendered", "window_presented"}
     for line in lines:
         key, sep, value = line.rstrip().partition("=")

@@ -248,6 +248,13 @@ static bool java_util(struct dvm *vm,const char *cls,const char *method,const ch
                 method="put";
             }
             if (!strcmp(method,"get")) return true;
+            if (!strcmp(method,"remove") && !strcmp(sig,"(Ljava/lang/Object;)Ljava/lang/Object;")) {
+                if (i<map->count) {
+                    map->count--;
+                    memmove(map->items+i,map->items+i+1,(map->count-i)*sizeof(MapItem));
+                }
+                return true;
+            }
             if (!strcmp(method,"containsKey")) {out->i=i<map->count;return true;}
             if ((!strcmp(method,"put") || !strcmp(method,"putIfAbsent")) && nargs==2) {
                 if (map->enum_key && (!key || !dvm__class_assignable(vm,dvm_object_class(vm,key),map->enum_key))) {

@@ -1,9 +1,9 @@
 /* Reference lists. Arrays.asList keeps the original array as backing store. */
 typedef struct {dvm_ref array;uint32_t count,capacity,version;bool fixed,immutable,set;} GuestList;
-typedef struct {dvm_ref list;uint32_t at,version;} GuestIterator;
+typedef struct {dvm_ref list;uint32_t at,version;bool removable,read_only;} GuestIterator;
 static bool list_type(const char *name)
 {
-    return !strcmp(name,"java/util/ArrayDeque") || !strcmp(name,"java/util/LinkedList") ||
+    return !strcmp(name,"java/util/concurrent/CopyOnWriteArrayList") || !strcmp(name,"java/util/ArrayDeque") || !strcmp(name,"java/util/LinkedList") ||
            !strcmp(name,"java/util/concurrent/ConcurrentLinkedQueue") || !strcmp(name,"java/util/ArrayList") || !strcmp(name,"java/util/Arrays$ArrayList") ||
            !strcmp(name,"java/util/HashSet") || !strcmp(name,"java/util/LinkedHashSet") ||
            !strcmp(name,"java/util/Collections$SingletonList") || !strcmp(name,"java/util/Collections$EmptyList");
@@ -59,6 +59,36 @@ static bool list_add(struct dvm *vm,GuestList *list,dvm_ref value,union dvm_valu
 static bool java_lists(struct dvm *vm,const char *cls,const char *method,const char *sig,
                        dvm_ref self,const union dvm_value *args,int nargs,union dvm_value *out)
 {
+    const char *wrapper="java/util/Collections$UnmodifiableSet";
+    if (!self && !strcmp(cls,"java/util/Collections") && !strcmp(method,"unmodifiableSet") &&
+        !strcmp(sig,"(Ljava/util/Set;)Ljava/util/Set;")) {
+        struct dvm_object *original=dvm__obj(vm,args[0].l);
+        if (original && original->cls && !strcmp(original->cls->name,wrapper) && original->data) {
+            out->l=args[0].l;return true;
+        }
+        GuestList *set=guest_list(vm,args[0].l);
+        if (!set || !set->set) return false;
+        out->l=dvm_new_object(vm,dvm_find_class_or_external(vm,wrapper));
+        struct dvm_object *view=dvm__obj(vm,out->l);
+        if (!view || !(view->data=malloc(sizeof(dvm_ref)))) return false;
+        dvm_pin(vm,args[0].l);
+        *(dvm_ref*)view->data=args[0].l;return true;
+    }
+    struct dvm_object *view=dvm__obj(vm,self);
+    if (view && view->cls && !strcmp(view->cls->name,wrapper) && view->data) {
+        if (!strcmp(method,"add") || !strcmp(method,"remove") || !strcmp(method,"clear") ||
+            !strcmp(method,"addAll") || !strcmp(method,"removeAll") || !strcmp(method,"retainAll")) {
+            dvm__throw(vm,"java/lang/UnsupportedOperationException","unmodifiableSet");return true;
+        }
+        if (!strcmp(method,"iterator")) {
+            /* The iterator of a read-only view must reject remove. */
+            dvm_ref source=*(dvm_ref*)view->data;
+            if (!java_lists(vm,"java/util/Set",method,sig,source,args,nargs,out)) return false;
+            GuestIterator *iter=dvm__obj(vm,out->l)->data;
+            iter->read_only=true;return true;
+        }
+        self=*(dvm_ref*)view->data;
+    }
     if (!self && !strcmp(cls,"java/util/Arrays") && !strcmp(method,"asList") && nargs==1) {
         if (!args[0].l) {dvm__throw(vm,"java/lang/NullPointerException","asList");return true;}
         out->l=dvm_new_object(vm,dvm_find_class_or_external(vm,"java/util/Arrays$ArrayList"));
@@ -84,7 +114,23 @@ static bool java_lists(struct dvm *vm,const char *cls,const char *method,const c
         if (!strcmp(method,"next")) {
             if (it->version!=l->version) dvm__throw(vm,"java/util/ConcurrentModificationException","next");
             else if (it->at>=l->count) dvm__throw(vm,"java/util/NoSuchElementException","next");
-            else out->l=((dvm_ref*)dvm__obj(vm,l->array)->data)[it->at++];
+            else {
+                out->l=((dvm_ref*)dvm__obj(vm,l->array)->data)[it->at++];
+                it->removable=true;
+            }
+            return true;
+        }
+        if (!strcmp(method,"remove") && !strcmp(sig,"()V")) {
+            if (it->read_only || l->fixed || l->immutable) dvm__throw(vm,"java/lang/UnsupportedOperationException","remove");
+            else if (!it->removable) dvm__throw(vm,"java/lang/IllegalStateException","remove");
+            else if (it->version!=l->version || it->at>l->count)
+                dvm__throw(vm,"java/util/ConcurrentModificationException","remove");
+            else {
+                dvm_ref *a=dvm_array_data(vm,l->array);
+                memmove(a+it->at-1,a+it->at,(l->count-it->at)*sizeof *a);
+                a[--l->count]=0;
+                it->at--;it->version=++l->version;it->removable=false;
+            }
             return true;
         }
     }
@@ -137,10 +183,20 @@ static bool java_lists(struct dvm *vm,const char *cls,const char *method,const c
     }
     if (!strcmp(method,"add") && nargs==1) return list_add(vm,list,args[0].l,out);
     if (!strcmp(method,"iterator") && !nargs) {
+        /* Cooperative VM. Freeze a private copy for each snapshot iterator. */
+        if (!strcmp(o->cls->name,"java/util/concurrent/CopyOnWriteArrayList")) {
+            self=dvm_new_object(vm,dvm_find_class_or_external(vm,"java/util/ArrayList"));
+            if (!self || !list_init(vm,self,0,list->count,true,true)) return false;
+            GuestList *copy=guest_list(vm,self);
+            if (list->count) memcpy(dvm_array_data(vm,copy->array),dvm_array_data(vm,list->array),
+                                    list->count*sizeof(dvm_ref));
+            copy->count=list->count;
+            list=copy;
+        }
         out->l=dvm_new_object(vm,dvm_find_class_or_external(vm,"java/util/ArrayList$Itr"));
         struct dvm_object *it=dvm__obj(vm,out->l);
         if (!it || !(it->data=malloc(sizeof(GuestIterator)))) return false;
-        *(GuestIterator*)it->data=(GuestIterator){self,0,list->version};return true;
+        *(GuestIterator*)it->data=(GuestIterator){self,0,list->version,false,false};return true;
     }
     dvm_ref *items=dvm__obj(vm,list->array)->data;
     if (nargs==1 && (!strcmp(method,"contains") || !strcmp(method,"remove") || !strcmp(method,"indexOf")) &&

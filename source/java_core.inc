@@ -248,6 +248,31 @@ static bool java_core(struct startup_trace *trace,struct dvm *vm,const char *cls
         }
     }
     if ((!strcmp(cls,"java/lang/String") || !strcmp(cls,"java/lang/CharSequence")) && self) {
+        /* Java split(regex) for a single literal ASCII delimiter. */
+        if (!strcmp(method,"split") && !strcmp(sig,"(Ljava/lang/String;)[Ljava/lang/String;")) {
+            const char *sep=dvm_string_utf8(vm,args[0].l),*text=dvm_string_utf8(vm,self);
+            if (!sep || !text || !*sep || sep[1] || (unsigned char)*sep>=128 ||
+                strchr(".^$|?*+()[]{}\\",*sep)) return false;
+            size_t len=strlen(text);
+            if (len>65535) return false;
+            while (len && text[len-1]==*sep) len--;
+            unsigned count=len || !*text;
+            for (size_t j=0;j<len;j++) if (text[j]==*sep) count++;
+            out->l=dvm_new_array(vm,'L',"Ljava/lang/String;",count);
+            if (!out->l) return false;
+            char *buf=strndup(text,len);
+            if (!buf) return false;
+            char *part=buf;
+            for (unsigned j=0;j<count;j++) {
+                char *next=strchr(part,*sep);
+                if (next) *next++=0;
+                dvm_ref str=dvm_new_string(vm,part);
+                if (!str) { free(buf);return false; }
+                ((dvm_ref*)dvm__obj(vm,out->l)->data)[j]=str;
+                part=next;
+            }
+            free(buf);return true;
+        }
         const char *text=dvm_string_utf8(vm,self);
         if (!text) return false;
         size_t n=strlen(text);

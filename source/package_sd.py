@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SD = Path("switch") / "lunaria-probe"
 FIXTURES = ("audio.dex", "execute.dex", "fixture.dex", "libnx2probe.so")
 NRO = "lunaria-probe.nro"
-OUTPUT = "Lunaria-NX2-0.27.1-SD.zip"
+OUTPUT = "Lunaria-NX2-0.28.0-SD.zip"
 
 
 def package(root):

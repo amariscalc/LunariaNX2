@@ -23,7 +23,7 @@ print("};\nstatic const Entry entries"+suffix+"[] = {")
 for index, name in enumerate(PROFILE):
     with ZipFile(folder / name) as z, (folder / name).open('rb') as f:
         for i in z.infolist():
-            if not (index==0 and i.filename=="AndroidManifest.xml") and not i.filename.endswith("/ic_launcher.png") and not i.filename.endswith(('.dex', '.so')):
+            if not (index==0 and i.filename in ("AndroidManifest.xml", "resources.arsc")) and not i.filename.endswith("/ic_launcher.png") and not i.filename.endswith(('.dex', '.so')):
                 continue
             f.seek(i.header_offset + 26)
             n, extra = struct.unpack('<HH', f.read(4))

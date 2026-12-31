@@ -41,6 +41,10 @@ static const char *run_application(struct dvm *vm,struct startup_trace *trace,
         !lifecycle_call(vm,trace,cls,application,"attachBaseContext","(Landroid/content/Context;)V",1,trace->base))
         return "blocked_attach_context";
     if (!trace->attached) return "blocked_attach_context";
+    if (trace->provider_mode) {
+        if (!install_providers(trace,vm)) return "blocked_provider";
+        if (strcmp(trace->provider_mode,"all")) return "isolated_provider_returned";
+    }
     trace->oncreate=true;
     if (!lifecycle_call(vm,trace,cls,application,"onCreate","()V",0,0)) return "blocked_application_oncreate";
     trace->created=true;

@@ -2,6 +2,19 @@
 static bool android_looper(struct dvm *vm,const char *cls,const char *method,const char *sig,
     dvm_ref self,const union dvm_value *args,int nargs,union dvm_value *out)
 {
+    if (!self && !nargs && !strcmp(cls,"android/os/SystemClock") && !strcmp(sig,"()J") &&
+        (!strcmp(method,"elapsedRealtime") || !strcmp(method,"uptimeMillis") ||
+         !strcmp(method,"elapsedRealtimeNanos"))) {
+        struct timespec ts;
+        int clock_id=CLOCK_MONOTONIC;
+#ifdef CLOCK_BOOTTIME
+        if (strcmp(method,"uptimeMillis")) clock_id=CLOCK_BOOTTIME;
+#endif
+        if (clock_gettime(clock_id,&ts)) return false;
+        int64_t ns=(int64_t)ts.tv_sec*1000000000+ts.tv_nsec;
+        out->j=!strcmp(method,"elapsedRealtimeNanos")?ns:ns/1000000;
+        return true;
+    }
     bool handler=!strcmp(cls,"android/os/Handler");
     if (!handler && strcmp(cls,"android/os/Looper")) return false;
     if (!vm->main_looper) {

@@ -75,11 +75,20 @@ struct dvm_class *dvm_runtime_define(struct dvm *vm, const char *desc)
     static const Field app[]={{"packageName","Ljava/lang/String;"},{"className","Ljava/lang/String;"},
         {"targetSdkVersion","I"},{"minSdkVersion","I"},{"dataDir","Ljava/lang/String;"},
         {"sourceDir","Ljava/lang/String;"},{"processName","Ljava/lang/String;"}};
+    static const Field service[]={{"name","Ljava/lang/String;"},{"packageName","Ljava/lang/String;"},
+        {"metaData","Landroid/os/Bundle;"},{"applicationInfo","Landroid/content/pm/ApplicationInfo;"}};
+    static const Field provider[]={
+        {"name","Ljava/lang/String;"},{"packageName","Ljava/lang/String;"},
+        {"authority","Ljava/lang/String;"},{"enabled","Z"},{"exported","Z"},
+        {"grantUriPermissions","Z"},{"initOrder","I"},{"metaData","Landroid/os/Bundle;"},
+        {"applicationInfo","Landroid/content/pm/ApplicationInfo;"}};
     const Field *fields=NULL;
     unsigned count=0;
     if (!strcmp(desc,"Ljava/nio/Buffer;")) {fields=buffer;count=sizeof buffer/sizeof *buffer;}
     if (!strcmp(desc,"Landroid/content/pm/PackageInfo;")) {fields=package;count=sizeof package/sizeof *package;}
     if (!strcmp(desc,"Landroid/content/pm/ApplicationInfo;")) {fields=app;count=sizeof app/sizeof *app;}
+    if (!strcmp(desc,"Landroid/content/pm/ProviderInfo;")) {fields=provider;count=sizeof provider/sizeof *provider;}
+    if (!strcmp(desc,"Landroid/content/pm/ServiceInfo;")) {fields=service;count=sizeof service/sizeof *service;}
     if (!fields) return NULL;
     struct dvm_class *cls=dvm__register_builtin(vm,desc);
     if (!cls) return NULL;

@@ -61,3 +61,9 @@ assert diagnose(summary[:-1])[0] == 2
 assert diagnose(summary[:-1] + ["boot_jni_steps=0"])[0] == 2
 assert diagnose(summary + ["dex_jni_steps=bad"])[0] == 2
 print("PASS final counters checked against boot events")
+providers = ["provider_start=org/example/First", "provider_start=org/example/Second"] + [
+    key + "=no" for key, _ in STEPS]
+for status in ("isolated_provider_returned", "blocked_provider"):
+    code, message = diagnose(providers + ["apple_startup=" + status])
+    assert code == 3 and "Second" in message
+assert diagnose(["apple_startup=blocked_provider"] + ready[1:] + ["window_presented=no"])[0] == 2

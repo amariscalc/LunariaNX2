@@ -139,6 +139,30 @@ static bool java_reflect(struct dvm *vm,const char *cls,const char *method,dvm_r
         obj->annotation_dex=target->dex;obj->annotation_off=offset;
         return true;
     }
+    if (o->klass && nargs==1 && !strcmp(method,"getDeclaredConstructor")) {
+        struct dvm_object *types=dvm__obj(vm,args[0].l);
+        if (types && (types->kind!=DVM_OBJ_ARRAY || types->elem_kind!='L' || types->length)) return false;
+        struct dvm_method *m=dvm_find_method(vm,o->klass,"<init>","()V");
+        if (!m || m->cls!=o->klass) {
+            dvm__throw(vm,"java/lang/NoSuchMethodException","<init>");return true;
+        }
+        out->l=dvm_new_object(vm,dvm_find_class_or_external(vm,"java/lang/reflect/Constructor"));
+        struct dvm_object *ctor=dvm__obj(vm,out->l);
+        if (!ctor || !(ctor->data=calloc(1,sizeof(MethodInfo)))) return false;
+        ((MethodInfo*)ctor->data)->dex=m;return true;
+    }
+    if (o->cls && !strcmp(o->cls->name,"java/lang/reflect/Constructor") && o->data &&
+        nargs==1 && !strcmp(method,"newInstance")) {
+        struct dvm_method *m=((MethodInfo*)o->data)->dex;
+        struct dvm_object *values=dvm__obj(vm,args[0].l);
+        if (values && (values->kind!=DVM_OBJ_ARRAY || values->elem_kind!='L' || values->length)) return false;
+        if (!m || !m->has_code || !(m->access&1) || !(m->cls->access&1) ||
+            (m->cls->access&0x600) || !dvm_init_class(vm,m->cls)) return false;
+        dvm_ref ref=dvm_new_object(vm,m->cls);
+        union dvm_value discard={0};
+        if (!ref || !dvm_call(vm,m,ref,NULL,0,&discard)) return false;
+        out->l=ref;return true;
+    }
     if (o->klass && nargs==2 && !strcmp(method,"getDeclaredMethod")) {
         struct dvm_class *c=o->klass;
         const char *name=dvm_string_utf8(vm,args[0].l);

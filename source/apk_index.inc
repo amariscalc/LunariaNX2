@@ -11,6 +11,7 @@ static const Entry entries[] = {
     {"classes2.dex", 0, 11115380, 10645528, 10645528, 0, 0xfc82b28du},
     {"classes3.dex", 0, 21760952, 8155336, 8155336, 0, 0xfd7f913eu},
     {"classes4.dex", 0, 29916332, 8147272, 8147272, 0, 0x0da67441u},
+    {"resources.arsc", 0, 65597820, 13492984, 13492984, 0, 0x00349ab4u},
     {"lib/arm64-v8a/libAMSKit.so", 1, 563, 3347768, 8507264, 8, 0x3a25cb6cu},
     {"lib/arm64-v8a/libBlocksRuntime.so", 1, 3348394, 4517, 10776, 8, 0x9dcbe0c0u},
     {"lib/arm64-v8a/libCoreADI.so", 1, 3352968, 1676619, 2156064, 8, 0x016d380au},
