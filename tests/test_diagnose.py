@@ -43,3 +43,14 @@ assert diagnose(partial + ["dex_jni=a/b$C.other result=returned"] + ready)[0] ==
 assert diagnose(partial[:-1] + ["jni_completed=0"] + blocked[:6])[0] == 2
 assert diagnose(partial[:-1] + ["jni_completed=1"] + blocked[:6])[0] == 3
 print("PASS interrupted JNI calls, mismatched methods and return counters")
+from diagnose import compare
+cancelled = ["apple_startup=cancelled", "boot_worker=joined", "boot_cancelled=yes"]
+assert diagnose(cancelled)[0] == 3 and "Salida solicitada" in diagnose(cancelled)[1]
+assert diagnose(cancelled[:-1])[0] == 2
+assert "Coinciden" in compare(blocked + ["dex_jni_steps=12"], blocked)
+assert "diferencia" in compare(["dex_jni_status=-1"], ["dex_jni_status=0"])
+assert "termina" in compare([], blocked)
+assert "adicionales" in compare(blocked, [])
+print("PASS cancellation and ordered host/console milestone comparison")
+fixture = ["load_library_request=nx2probe_missing result=not_installed"]
+assert "Coinciden" in compare(fixture + blocked, blocked)

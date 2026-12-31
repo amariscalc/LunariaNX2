@@ -15,6 +15,18 @@ La línea `dex_jni_path=directory` indica que el resultado de convertir una cade
 
 Para revisar un registro de la SD ejecuta `python3 diagnose.py /ruta/probe.log`. El resumen indica la primera fase pendiente y el número de llamadas JNI completadas y el resultado de la última. Si la última queda bloqueada, el resumen evita atribuirle el código de la anterior. Devuelve 0 si se registró el envío de la ventana, 3 si no se alcanzó y 2 si el registro es incompleto o contradictorio.
 
+### Comparar la consola con la prueba de PC
+
+Para la versión 7.1.0 a 320 dpi, usa el registro que se genera en la SD y la referencia de esta versión del repositorio.
+
+```bash
+python3 diagnose.py probe.log --compare docs/launch-320.log
+```
+
+Para 480 dpi usa `docs/launch-480.log`. La comparación sigue el orden de las cargas, las llamadas JNI y los hitos de la aplicación y la pantalla. Ignora los pasos de CPU, que pueden variar. El código de salida refleja el resultado del arranque incluso cuando ambos registros coinciden.
+
+El bucle principal comprueba el mando mientras el hilo de la aplicación ejecuta Dalvik. Con **+** se solicita la cancelación. Hay puntos de comprobación entre ficheros DEX y cada 65.536 pasos de CPU tras la inicialización de la biblioteca C++. La carga de archivos y las llamadas de plataforma pueden retrasar la salida. El registro incluye `boot_worker=joined` al terminar el hilo y `boot_cancelled=yes` si se solicitó la salida durante esa fase.
+
 ### Interpretar el primer fotograma
 
 | Registro | Significado |
@@ -53,7 +65,7 @@ Antes de cada llamada nativa desde Java, Lunaria guarda `native_enter` en la SD.
 
 1. En Windows abre `Lunaria.cmd`, elige **0** y facilita la ruta del APKM o XAPK. En Linux o WSL utiliza la primera orden de abajo. Elige un destino nuevo. El preparador valida el perfil local, conserva las firmas y copia el APK base, ARM64 y una sola densidad.
 2. Para compilar ejecuta la segunda orden en Bash. Se requieren devkitA64, libounce y las herramientas de devkitPro, o una imagen local de Docker `ounce-devkit:latest` seleccionable con `OUNCE_IMAGE`. Se necesita zlib para el destino en `$DEVKITPRO/portlibs/switch` o en `ZLIB_ROOT`. Sin zlib, las pruebas básicas siguen disponibles y se bloquea la lectura del paquete.
-3. Tras una compilación correcta, extrae `build/Lunaria-NX2-0.26.0-SD.zip` en la raíz de la SD. Copia también el contenido de `stage/` a esa raíz para situar los APK en `/switch/lunaria-probe/apple/`. El ZIP para SD solo contiene el NRO y los cuatro archivos de prueba propios.
+3. Tras una compilación correcta, extrae `build/Lunaria-NX2-0.27.0-SD.zip` en la raíz de la SD. Copia también el contenido de `stage/` a esa raíz para situar los APK en `/switch/lunaria-probe/apple/`. El ZIP para SD solo contiene el NRO y los cuatro archivos de prueba propios.
 4. Abre **Lunaria NX2 Probe** en hbmenu. Conserva una copia de `/switch/lunaria-probe/probe.log` antes de reiniciar, ya que cada ejecución reemplaza el registro.
 
 ```bash

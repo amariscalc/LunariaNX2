@@ -1,4 +1,4 @@
-# Lunaria NX2 0.26.0
+# Lunaria NX2 0.27.0
 
 **Apple Music se detiene en `Application.onCreate()` antes de abrir la ventana.** En Linux x86-64, el APK original ejecuta 16 llamadas JNI. La última, `FairPlayInitContext`, devuelve `-42032`. La causa del código sigue sin confirmar. No se ha probado en una Switch 2.
 
@@ -19,7 +19,7 @@ Lunaria ejecuta el código Dalvik y ARM64 del paquete en un entorno mínimo. No 
 
 ## Probar el diagnóstico en Switch 2
 
-Descarga el [artefacto de GitHub Actions](https://github.com/amariscalc/LunariaNX2/actions/runs/52923903460/artifacts/18312836761) y conserva el ZIP exterior sin extraer. Desde la raíz del repositorio ejecuta con Python 3.10 o posterior el siguiente comando. Usa una carpeta de destino nueva.
+Descarga el [artefacto de GitHub Actions](https://github.com/amariscalc/LunariaNX2/actions/runs/52925773507/artifacts/18313127816) y conserva el ZIP exterior sin extraer. Desde la raíz del repositorio ejecuta con Python 3.10 o posterior el siguiente comando. Usa una carpeta de destino nueva.
 
 ```bash
 python3 preparar_sd.py LunariaNX2-diagnostic.zip AppleMusic.apkm stage --dpi 320
@@ -27,7 +27,9 @@ python3 preparar_sd.py LunariaNX2-diagnostic.zip AppleMusic.apkm stage --dpi 320
 
 Copia la carpeta `stage/switch` a la raíz de la SD. Abre **Lunaria NX2 Probe** en hbmenu. El registro queda en `/switch/lunaria-probe/probe.log`. Puedes analizarlo en el PC con `python3 diagnose.py probe.log`. El paquete generado localmente contiene tu copia de la aplicación y es para uso privado.
 
-El artefacto caduca a los siete días. [El flujo de compilación](https://github.com/amariscalc/LunariaNX2/actions/workflows/switch2.yml) permite regenerarlo. La [compilación verificada](https://github.com/amariscalc/LunariaNX2/actions/runs/52923903460) produjo un NRO de 2.842.680 bytes con SHA-256 `bdb8beda57ef100cdb1349daac5d98e1f1f770b62eaf208ec47badd05e83a3ba`.
+Durante la ejecución de la aplicación, la pantalla muestra las bibliotecas cargadas, las llamadas JNI completadas y el avance del intérprete ARM64. Pulsa **+** para solicitar la salida. El hilo de la aplicación tiene una pila propia de 8 MiB. El hilo principal gestiona la pantalla y el mando. El traspaso de fotogramas y la cancelación se han probado en PC con datos sintéticos.
+
+El artefacto caduca a los siete días. [El flujo de compilación](https://github.com/amariscalc/LunariaNX2/actions/workflows/switch2.yml) permite regenerarlo. La [compilación verificada](https://github.com/amariscalc/LunariaNX2/actions/runs/52925773507) produjo un NRO de 2.842.680 bytes con SHA-256 `32e10365e3abec26e684561cbc849eba87b55ecf5b2c92ce6e081257a8462f06`.
 
 ## Reproducir la prueba en Linux o WSL
 

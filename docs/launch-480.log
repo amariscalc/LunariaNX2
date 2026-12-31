@@ -52,7 +52,7 @@ dex_jni_steps=346815
 dex_jni_status=0
 dex_jni=com/apple/android/music/foothill/javanative/ADIInterface$Companion.ADISetAndroidID result=returned
 native_enter=com/apple/android/music/foothill/javanative/FootHillPublic$Companion.FairPlaySetAndroidID
-dex_jni_steps=69427631
+dex_jni_steps=69427278
 dex_jni_status=0
 dex_jni=com/apple/android/music/foothill/javanative/FootHillPublic$Companion.FairPlaySetAndroidID result=returned
 native_enter=com/apple/android/music/foothill/javanative/FootHillPublic$Companion.FairPlayLoadLibraryWithPath
@@ -68,21 +68,21 @@ native_enter=com/apple/android/music/foothill/javanative/FairPlayHWInfo.allocate
 dex_jni_steps=100
 dex_jni=com/apple/android/music/foothill/javanative/FairPlayHWInfo.allocate result=returned
 native_enter=com/apple/android/music/foothill/javanative/FootHillPublic$Companion.FairPlayGetGUID
-dex_jni_steps=641189
+dex_jni_steps=640015
 dex_jni_status=0
 dex_jni=com/apple/android/music/foothill/javanative/FootHillPublic$Companion.FairPlayGetGUID result=returned
 native_enter=com/apple/android/music/foothill/javanative/FPSAPContextRef.allocate
 dex_jni_steps=99
 dex_jni=com/apple/android/music/foothill/javanative/FPSAPContextRef.allocate result=returned
 native_enter=com/apple/android/music/foothill/javanative/FootHillPublic$Companion.FairPlaySAPInit
-dex_jni_steps=517066
+dex_jni_steps=516002
 dex_jni_status=0
 dex_jni=com/apple/android/music/foothill/javanative/FootHillPublic$Companion.FairPlaySAPInit result=returned
 native_enter=com/apple/android/music/foothill/javanative/FairPlayHWInfo.allocate
 dex_jni_steps=100
 dex_jni=com/apple/android/music/foothill/javanative/FairPlayHWInfo.allocate result=returned
 native_enter=com/apple/android/music/foothill/javanative/FootHillPublic$Companion.FairPlayGetGUID
-dex_jni_steps=641575
+dex_jni_steps=640289
 dex_jni_status=0
 dex_jni=com/apple/android/music/foothill/javanative/FootHillPublic$Companion.FairPlayGetGUID result=returned
 native_enter=org/bytedeco/javacpp/IntPointer.allocateArray
@@ -93,7 +93,7 @@ dex_jni_steps=63
 dex_jni=org/bytedeco/javacpp/IntPointer.put result=returned
 native_enter=com/apple/android/music/foothill/javanative/FootHillPublic$Companion.FairPlayInitContext
 dex_jni_path=directory
-dex_jni_steps=173403
+dex_jni_steps=173172
 dex_jni_status=-42032
 dex_jni=com/apple/android/music/foothill/javanative/FootHillPublic$Companion.FairPlayInitContext result=returned
 lifecycle=com/apple/android/music/AppleMusicApplication.onCreate()V result=blocked

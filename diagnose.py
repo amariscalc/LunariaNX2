@@ -19,7 +19,7 @@ def diagnose(lines):
     returned = 0
     entered = None
     display = {"window_content", "window_rendered"}
-    allowed = {key for key, _ in STEPS} | {"apple_startup", "dex_jni_status", "jni_completed"} | display
+    allowed = {key for key, _ in STEPS} | {"apple_startup", "dex_jni_status", "jni_completed", "boot_cancelled", "boot_worker"} | display
     for line in lines:
         key, sep, value = line.rstrip("\r\n").partition("=")
         if sep and key == "native_enter":
@@ -52,6 +52,12 @@ def diagnose(lines):
     status = fields.get("apple_startup", "")
     if not re.fullmatch(r"[a-z0-9_]+", status):
         return 2, "Falta un estado de arranque válido."
+    if fields.get("boot_cancelled", "no") not in ("yes", "no"):
+        return 2, "Valor de cancelación inválido."
+    if fields.get("boot_cancelled") == "yes" or status == "cancelled":
+        if fields.get("boot_cancelled") != "yes" or fields.get("boot_worker") != "joined":
+            return 2, "Falta el cierre del hilo de arranque."
+        return 3, f"Salida solicitada durante el arranque. El hilo terminó tras {returned} llamadas JNI."
     values = [fields.get(key) for key, _ in STEPS]
     if not any(values) and status.startswith(("skip_", "invalid_", "fail_")):
         return 3, f"El arranque se detuvo antes de crear la aplicación ({status})."
@@ -93,12 +99,42 @@ def diagnose(lines):
     return 3, result
 
 
+def milestones(lines):
+    # Exclude addresses, timings, private paths and nondeterministic instruction counts.
+    keys = {"manifest_version", "package_mode", "load_library_request", "application_class_init",
+            "lifecycle", "native_enter", "dex_jni", "dex_jni_status", "apple_startup",
+            "window_rendered", "window_presented"}
+    for line in lines:
+        key, sep, value = line.rstrip().partition("=")
+        if sep and key in keys and not (key == "load_library_request" and value.startswith("nx2probe")):
+            yield key, value
+
+
+def compare(lines, reference):
+    from itertools import zip_longest
+    count = 0
+    for actual, baseline in zip_longest(milestones(lines), milestones(reference)):
+        if actual != baseline:
+            if actual is None:
+                return f"El registro termina tras {count} coincidencias, antes de {baseline[0]}."
+            if baseline is None:
+                return f"Hay pasos adicionales tras {count} coincidencias. El primero es {actual[0]}."
+            return f"Primera diferencia en el paso {count+1} ({actual[0]}, referencia {baseline[0]})."
+        count += 1
+    return f"Coinciden los {count} pasos registrados." if count else "Sin pasos comparables."
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("log", type=Path)
+    parser.add_argument("--compare", type=Path, help="Registro de referencia del mismo paquete")
+    args = parser.parse_args()
     try:
-        with parser.parse_args().log.open(encoding="utf-8", errors="replace") as stream:
-            rc, message = diagnose(stream)
+        lines = args.log.read_text(encoding="utf-8", errors="replace").splitlines()
+        rc, message = diagnose(lines)
+        if args.compare:
+            reference = args.compare.read_text(encoding="utf-8", errors="replace").splitlines()
+            message += " " + compare(lines, reference)
     except OSError as exc:
         parser.error(str(exc))
     print(message)
