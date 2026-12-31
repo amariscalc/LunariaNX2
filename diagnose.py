@@ -17,11 +17,17 @@ def diagnose(lines):
     pending = ""
     last_call = None
     returned = 0
+    steps = 0
+    final = {"boot_final_loads", "boot_final_jni", "boot_jni_steps"}
     entered = None
     display = {"window_content", "window_rendered"}
-    allowed = {key for key, _ in STEPS} | {"apple_startup", "dex_jni_status", "jni_completed", "boot_cancelled", "boot_worker"} | display
+    allowed = {key for key, _ in STEPS} | {"apple_startup", "dex_jni_status", "jni_completed", "boot_cancelled", "boot_worker"} | display | final | {"apple_loads_returned"}
     for line in lines:
         key, sep, value = line.rstrip("\r\n").partition("=")
+        if sep and key == "dex_jni_steps":
+            if not re.fullmatch(r"[0-9]{1,10}", value):
+                return 2, "Número de pasos ARM64 inválido."
+            steps += int(value)
         if sep and key == "native_enter":
             if entered or not re.fullmatch(r"[a-zA-Z0-9_/$]+\.[a-zA-Z0-9_$]+", value):
                 return 2, "Secuencia de llamadas JNI incompleta o inválida."
@@ -49,6 +55,12 @@ def diagnose(lines):
         return 2, f"Registro incompleto tras {returned} llamadas JNI. Falta el retorno de {name}."
     if fields.get("jni_completed", str(returned)) != str(returned):
         return 2, "El total JNI no coincide con los retornos registrados."
+    if final & fields.keys():
+        if not final <= fields.keys():
+            return 2, "El resumen de contadores está incompleto."
+        if (fields["boot_final_jni"] != str(returned) or fields["boot_jni_steps"] != str(steps)
+                or fields["boot_final_loads"] != fields.get("apple_loads_returned", "0")):
+            return 2, "Los contadores finales no coinciden con la ejecución registrada."
     status = fields.get("apple_startup", "")
     if not re.fullmatch(r"[a-z0-9_]+", status):
         return 2, "Falta un estado de arranque válido."
@@ -89,6 +101,8 @@ def diagnose(lines):
     if last_call:
         name, outcome, code = last_call
         result += f" Llamadas JNI completadas — {returned}."
+        if steps:
+            result += f" Pasos ARM64 en JNI — {steps:,}.".replace(",", ".")
         if outcome == "blocked":
             return 3, result + f" {name} se detuvo sin devolver un resultado."
         if re.fullmatch(r"-?[0-9]{1,20}", code):

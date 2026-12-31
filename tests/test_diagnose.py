@@ -54,3 +54,10 @@ assert "adicionales" in compare(blocked, [])
 print("PASS cancellation and ordered host/console milestone comparison")
 fixture = ["load_library_request=nx2probe_missing result=not_installed"]
 assert "Coinciden" in compare(fixture + blocked, blocked)
+summary = blocked + ["dex_jni_steps=1234", "apple_loads_returned=2",
+                     "boot_final_loads=2", "boot_final_jni=1", "boot_jni_steps=1234"]
+assert diagnose(summary)[0] == 3 and "1.234" in diagnose(summary)[1]
+assert diagnose(summary[:-1])[0] == 2
+assert diagnose(summary[:-1] + ["boot_jni_steps=0"])[0] == 2
+assert diagnose(summary + ["dex_jni_steps=bad"])[0] == 2
+print("PASS final counters checked against boot events")
