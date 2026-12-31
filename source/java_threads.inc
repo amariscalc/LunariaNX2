@@ -59,6 +59,12 @@ static bool java_threads(struct startup_trace *trace,struct dvm *vm,const char *
     }
     if (!strcmp(method,"currentThread")) {out->l=current;return true;}
     if (!strcmp(method,"interrupted")) {out->i=dvm__thread_take_interrupt(vm);return true;}
+    if (!strcmp(method,"<init>") && nargs==1 && dvm_string_utf8(vm,args[0].l)) {
+        if (!thread_init(vm,self,false)) return false;
+        GuestJavaThread *created=guest_java_thread(vm,self);
+        if (!created) return false;
+        created->name=args[0].l;return true;
+    }
     if (!strcmp(method,"<init>") && (!nargs || (nargs<=2 && args[0].l &&
         dvm_find_method(vm,dvm_object_class(vm,args[0].l),"run","()V")))) {
         if (!thread_init(vm,self,false)) return false;

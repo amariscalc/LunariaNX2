@@ -27,3 +27,11 @@ for content, drawn, shown, expected in (
     assert diagnose(ready+["window_content="+content, "window_rendered="+drawn,
                            "window_presented="+shown])[0]==expected
 print("PASS content, offscreen and presentation status consistency")
+blocked = ["apple_startup=blocked_application_oncreate"] + [
+    k + ("=yes" if i == 0 else "=no") for i, (k, _) in enumerate(STEPS)]
+blocked += ["dex_jni_status=-12", "dex_jni=a/b$C.setup result=returned"]
+assert "setup devolvió -12" in diagnose(blocked)[1]
+for outcome in ("blocked", "returned"):
+    rc, msg = diagnose(blocked + ["dex_jni=a/b$C.start result=" + outcome])
+    assert rc == 3 and "start" in msg and "-12" not in msg
+print("PASS JNI results are scoped to individual calls")

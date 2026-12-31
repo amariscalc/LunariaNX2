@@ -267,7 +267,7 @@ struct dvm_object *obj_fast(struct dvm *vm, dvm_ref ref)
   return o->live ? o : NULL;
 }
 
-static dvm_ref heap_alloc(struct dvm *vm)
+static dvm_ref heap_slot_alloc(struct dvm *vm)
 {
   if (vm->free_head) {
     dvm_ref r = vm->free_head;
@@ -295,6 +295,20 @@ static dvm_ref heap_alloc(struct dvm *vm)
   if (vm->invoke_frame && vm->invoke_frame->method && vm->invoke_frame->method->builtin)
     o->builtin_frame = vm->invoke_frame->serial;
   return r;
+}
+
+/* The managed quota counts live object headers, Java fields, string bytes
+ * and array payloads. VM metadata and native allocations are separate. */
+static dvm_ref heap_alloc(struct dvm *vm,size_t payload)
+{
+  size_t available=DVM_MANAGED_LIMIT-vm->managed_bytes;
+  if (payload>available || sizeof(struct dvm_object)>available-payload) return 0;
+  dvm_ref ref=heap_slot_alloc(vm);
+  if (!ref) return 0;
+  struct dvm_object *o=heap_slot(vm,ref);
+  o->charged=sizeof *o+payload;
+  vm->managed_bytes+=o->charged;
+  return ref;
 }
 
 void dvm_pin(struct dvm *vm, dvm_ref ref)
@@ -335,6 +349,7 @@ static void heap_free(struct dvm *vm, dvm_ref ref)
 {
   struct dvm_object *o = dvm__obj(vm, ref);
   if (!o || o->pins || o->managed_retained) return;
+  vm->managed_bytes-=o->charged;
   free(o->utf8);
   free(o->string_units);
   object_data_destroy(o);
@@ -352,7 +367,7 @@ void dvm__discard_temporary(struct dvm *vm,dvm_ref ref)
 dvm_ref dvm_new_object(struct dvm *vm, struct dvm_class *cls)
 {
   if (!cls) return 0;
-  dvm_ref r = heap_alloc(vm);
+  dvm_ref r = heap_alloc(vm,(size_t)cls->islots*sizeof(union dvm_value));
   if (!r) return 0;
   struct dvm_object *o = heap_slot(vm, r);
   o->cls = cls;
@@ -370,7 +385,8 @@ dvm_ref dvm_new_object(struct dvm *vm, struct dvm_class *cls)
 dvm_ref dvm_new_string_n(struct dvm *vm, const char *utf8, size_t len)
 {
   struct dvm_class *cls = dvm__class_by_desc(vm, "Ljava/lang/String;");
-  dvm_ref r = heap_alloc(vm);
+  if (len>=DVM_MANAGED_LIMIT) return 0;
+  dvm_ref r = heap_alloc(vm,len+1);
   if (!r) return 0;
   struct dvm_object *o = heap_slot(vm, r);
   o->cls = cls;
@@ -425,7 +441,7 @@ dvm_ref dvm_new_array(struct dvm *vm, char elem, const char *elem_desc, uint32_t
     return 0;
   }
 
-  dvm_ref r = heap_alloc(vm);
+  dvm_ref r = heap_alloc(vm,length*width);
   if (!r) return 0;
   struct dvm_object *o = heap_slot(vm, r);
   o->cls = cls;
@@ -477,7 +493,7 @@ dvm_ref dvm_wrap_external(struct dvm *vm, const char *class_name, uint32_t host_
   char desc[512];
   name_to_desc(class_name, desc, sizeof desc);
   struct dvm_class *cls = dvm__class_by_desc(vm, desc);
-  dvm_ref r = heap_alloc(vm);
+  dvm_ref r = heap_alloc(vm,0);
   if (!r) return 0;
   struct dvm_object *o = heap_slot(vm, r);
   o->cls = cls;
@@ -780,6 +796,7 @@ struct dvm_class *(dvm__class_by_desc)(struct dvm *vm, const char *desc)
     {"Landroid/content/ContextWrapper;","Landroid/content/Context;"},
     {"Landroid/app/ContextImpl;","Landroid/content/Context;"},
     {"Ljava/lang/ref/SoftReference;","Ljava/lang/ref/Reference;"},
+    {"Ljava/lang/ref/PhantomReference;","Ljava/lang/ref/Reference;"},
     {"Ljava/lang/ref/WeakReference;","Ljava/lang/ref/Reference;"},
     {"Ljava/lang/Integer;","Ljava/lang/Number;"},
     {"Ljava/lang/Long;","Ljava/lang/Number;"},
@@ -2174,6 +2191,7 @@ bool dvm__call_out(struct dvm *vm, struct dvm_class *cls, const char *name,
      * it only around actual native execution, preserving GIL -> AEL order. */
     bool ok = vm->hooks.call_native(vm->hooks.user, vm, cls->name, name, sig,
                                     is_static, self, args, nargs, out);
+    if (vm->exception) return false;
     if (ok) {
       if (vm->hooks.take_pending_exception) {
         dvm_ref raised = vm->hooks.take_pending_exception(vm->hooks.user, vm);

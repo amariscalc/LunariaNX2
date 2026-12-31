@@ -21,28 +21,7 @@ static bool xml_dispatch(PARAMS)
         memcpy(s->fp,&val,8);s->fp[1]=0;
         RET(s->fp[0]);
     }
-    if (op>=OP_dlopen) {
-        const char *libs[]={"libc.so","libdl.so","libm.so","libz.so"};
-        char name[128];
-        if (op==OP_dlerror) { *r=s->dlerr;s->dlerr=0;return true; }
-        if (op==OP_dlopen) {
-            if (!getstr(b,x,name,sizeof name)) return false;
-            for (unsigned i=0;i<4;i++) if (!strcmp(name,libs[i])) {
-#ifndef LUNARIA_ZLIB
-                if (i==3) break;
-#endif
-                s->dlrefs[i]++;RET(0x10000+i);
-            }
-        } else if (x>=0x10000 && x<0x10004 && s->dlrefs[x-0x10000]) {
-            unsigned k=x-0x10000;
-            if (op==OP_dlclose) { --s->dlrefs[k];RET(0); }
-            if (!getstr(b,y,name,sizeof name)) return false;
-            U sym=bionic_lookup(libs[k],k==3?"-":"LIBC",name);
-            if (sym) RET(sym);
-        }
-        s->dlerr=put_static(s,6300,"Unavailable guest library or symbol");
-        RET(op==OP_dlclose?UINT32_MAX:0);
-    }
+    if (op>=OP_dlopen) return guest_link(b,op,a,argc,r);
     if (op==OP_exit) {s->stopped=true;return false;}
     if (op==OP_strchr) {
         for (size_t i=0;i<STRING_LIMIT;i++) {

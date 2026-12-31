@@ -10,12 +10,12 @@ PASS 1112064 Unicode scalars round-tripped through standard and modified UTF-8, 
 .Acepta en Android la conexión de tu PC si aparece el aviso.
 .
 ----------------------------------------------------------------------
-Ran 8 tests in 0.008s
+Ran 8 tests in 0.006s
 
 OK
 ...
 ----------------------------------------------------------------------
-Ran 3 tests in 0.005s
+Ran 3 tests in 0.001s
 
 OK
 PASS 3 APK hashes and 25 ELF dependency tables vs readelf
@@ -27,6 +27,7 @@ PASS all Unicode scalars, fragmented UTF-8, invalid sequences and C++ destructor
 PASS Android memory, string and allocation bridge (16 symbols)
 PASS guest events, semaphores, signal sets and cooperative thread callbacks
 PASS XML/ICU helpers, private loopback, virtual libraries, UTF-8 data and zlib round trips
+PASS VM-local library handles, repeated opens, errors, close and isolation
 PASS 138 distinct guest bindings, including __sF data and libdl callback
 ELF: PASS (1960 bytes, 0 dependencies, soname=libnx2probe.so)
 [dvm] loaded <tmp>/application.dex: 1 classes, 4 methods
@@ -68,17 +69,17 @@ Preparado sin Android. Solo datos de aplicación, sin motor ejecutable.
 [dvm] loaded switch/lunaria-probe/apple/classes3.dex: 7818 classes, 62332 methods
 [dvm] loaded switch/lunaria-probe/apple/classes4.dex: 11382 classes, 65122 methods
 [dvm] loaded switch/lunaria-probe/apple/classes5.dex: 298 classes, 3024 methods
-[dvm] thread r15$b.run() ran 767 steps
-[dvm] thread r15$b.run() ran 1534 steps
-[dvm] thread r15$b.run() ran 8923 steps
-[dvm] thread r15$b.run() ran 807 steps
-[dvm] thread r15$b.run() ran 4828 steps
+[dvm] thread r15$b.run() ran 766 steps
+[dvm] thread r15$b.run() ran 1533 steps
+[dvm] thread r15$b.run() ran 8924 steps
+[dvm] thread r15$b.run() ran 809 steps
+[dvm] thread r15$b.run() ran 4830 steps
 [dvm] uncaught qe8 in com/apple/android/music/AppleMusicApplication.onCreate
 [dvm]   at vk1.e(I)V +0x24
-[dvm]   at oe8.<init>(Lpo0;Lqhk;)V
-[dvm]   at rv0.invoke()Ljava/lang/Object;
-[dvm]   at ryk.getValue()Ljava/lang/Object;
-[dvm]   at ryk.getValue()Ljava/lang/Object;
+[dvm]   at dqd.c()V
+[dvm]   at dqd.f()V
+[dvm]   at dqd.<init>(Ljava/lang/String;Lpo0;)V
+[dvm]   at ne8.b(Ljava/lang/String;)Ldqd;
 [dvm]   at y95.invoke()Ljava/lang/Object;
 [dvm]   at ryk.getValue()Ljava/lang/Object;
 [dvm]   at ryk.getValue()Ljava/lang/Object;
@@ -100,6 +101,7 @@ manifest_package=com.apple.android.music
 launcher_class=com/apple/android/music/common/MainActivity
 launcher_found=yes
 launcher_oncreate_found=yes
+PASS 16 returned JNI calls. Launch still blocked at FairPlayInitContext (-42032).
 PASS 18 load requests, 17 direct libraries and one transitive library, Application class initialization and constructor. Application.onCreate entered, still blocked.
 load_library_request=nx2probe result=loaded_fixture
 load_library_request=nx2probe result=loaded_fixture
@@ -267,9 +269,56 @@ support_16_total_steps=233963
 support_16_jni_onload=returned version=0x10006 steps=90595
 load_library_request=AMSKit result=initialized_support
 dex_jni_path=directory
-dex_jni_status=-45075
+dex_jni_steps=1564006
+dex_jni_status=0
 dex_jni=com/apple/android/music/foothill/javanative/ADIInterface$Companion.ADISetProvisioningPath result=returned
+dex_jni_path=directory
+dex_jni_steps=355128
+dex_jni_status=0
+dex_jni=com/apple/android/music/foothill/javanative/ADIInterface$Companion.ADILoadLibraryWithPath result=returned
+dex_jni_path=directory
+dex_jni_steps=359138
+dex_jni_status=0
+dex_jni=com/apple/android/music/foothill/javanative/ADIInterface$Companion.ADISetProvisioningPath result=returned
+dex_jni_steps=346815
+dex_jni_status=0
+dex_jni=com/apple/android/music/foothill/javanative/ADIInterface$Companion.ADISetAndroidID result=returned
+worker_queued=org/bytedeco/javacpp/Pointer$DeallocatorThread
+dex_jni_steps=69452994
+dex_jni_status=0
+dex_jni=com/apple/android/music/foothill/javanative/FootHillPublic$Companion.FairPlaySetAndroidID result=returned
+dex_jni_path=directory
+dex_jni_steps=561
+dex_jni_status=0
+dex_jni=com/apple/android/music/foothill/javanative/FootHillPublic$Companion.FairPlayLoadLibraryWithPath result=returned
+dex_jni_steps=1762468
+dex_jni_status=0
+dex_jni=com/apple/android/music/foothill/javanative/KDInterfacePublic$Companion.KDSetAndroidID result=returned
+dex_jni_steps=100
+dex_jni=com/apple/android/music/foothill/javanative/FairPlayHWInfo.allocate result=returned
+dex_jni_steps=641969
+dex_jni_status=0
+dex_jni=com/apple/android/music/foothill/javanative/FootHillPublic$Companion.FairPlayGetGUID result=returned
+dex_jni_steps=99
+dex_jni=com/apple/android/music/foothill/javanative/FPSAPContextRef.allocate result=returned
+dex_jni_steps=517598
+dex_jni_status=0
+dex_jni=com/apple/android/music/foothill/javanative/FootHillPublic$Companion.FairPlaySAPInit result=returned
+dex_jni_steps=100
+dex_jni=com/apple/android/music/foothill/javanative/FairPlayHWInfo.allocate result=returned
+dex_jni_steps=641858
+dex_jni_status=0
+dex_jni=com/apple/android/music/foothill/javanative/FootHillPublic$Companion.FairPlayGetGUID result=returned
+dex_jni_steps=122
+dex_jni=org/bytedeco/javacpp/IntPointer.allocateArray result=returned
+dex_jni_steps=63
+dex_jni=org/bytedeco/javacpp/IntPointer.put result=returned
+dex_jni_path=directory
+dex_jni_steps=173535
+dex_jni_status=-42032
+dex_jni=com/apple/android/music/foothill/javanative/FootHillPublic$Companion.FairPlayInitContext result=returned
 lifecycle=com/apple/android/music/AppleMusicApplication.onCreate()V result=blocked
+guest_link=opens:3 missing:0 symbols:9 unresolved:0 closes:0
 window_views=0
 window_content=no
 window_rendered=no

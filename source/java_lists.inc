@@ -3,7 +3,8 @@ typedef struct {dvm_ref array;uint32_t count,capacity,version;bool fixed,immutab
 typedef struct {dvm_ref list;uint32_t at,version;} GuestIterator;
 static bool list_type(const char *name)
 {
-    return !strcmp(name,"java/util/concurrent/ConcurrentLinkedQueue") || !strcmp(name,"java/util/ArrayList") || !strcmp(name,"java/util/Arrays$ArrayList") ||
+    return !strcmp(name,"java/util/ArrayDeque") || !strcmp(name,"java/util/LinkedList") ||
+           !strcmp(name,"java/util/concurrent/ConcurrentLinkedQueue") || !strcmp(name,"java/util/ArrayList") || !strcmp(name,"java/util/Arrays$ArrayList") ||
            !strcmp(name,"java/util/HashSet") || !strcmp(name,"java/util/LinkedHashSet") ||
            !strcmp(name,"java/util/Collections$SingletonList") || !strcmp(name,"java/util/Collections$EmptyList");
 }
@@ -89,17 +90,35 @@ static bool java_lists(struct dvm *vm,const char *cls,const char *method,const c
     }
     GuestList *list=guest_list(vm,self);
     if (!list || !list->array) return false;
-    if (!strcmp(o->cls->name,"java/util/concurrent/ConcurrentLinkedQueue")) {
-        if ((!strcmp(method,"offer") || !strcmp(method,"add")) && nargs==1) {
-            if (!args[0].l) {dvm__throw(vm,"java/lang/NullPointerException","offer");return true;}
-            return list_add(vm,list,args[0].l,out);
+    bool linked=!strcmp(o->cls->name,"java/util/LinkedList");
+    if (linked || !strcmp(o->cls->name,"java/util/ArrayDeque") ||
+        !strcmp(o->cls->name,"java/util/concurrent/ConcurrentLinkedQueue")) {
+        bool first=!strcmp(method,"push") || !strcmp(method,"offerFirst") || !strcmp(method,"addFirst");
+        if (nargs==1 && (first || !strcmp(method,"offer") || !strcmp(method,"add") ||
+                         !strcmp(method,"offerLast") || !strcmp(method,"addLast"))) {
+            if (!linked && !args[0].l) {dvm__throw(vm,"java/lang/NullPointerException","offer");return true;}
+            if (!list_add(vm,list,args[0].l,out)) return false;
+            if (first && !dvm_exception(vm)) {
+                dvm_ref *a=dvm_array_data(vm,list->array);
+                memmove(a+1,a,(list->count-1)*sizeof *a);a[0]=args[0].l;
+            }
+            return true;
         }
-        if (!strcmp(method,"peek") || !strcmp(method,"poll")) {
-            dvm_ref *a=dvm__obj(vm,list->array)->data;
-            out->l=list->count?a[0]:0;
-            if (list->count && !strcmp(method,"poll")) {
+        bool peek=!strcmp(method,"peek") || !strcmp(method,"peekFirst") || !strcmp(method,"peekLast");
+        bool poll=!strcmp(method,"poll") || !strcmp(method,"pollFirst") || !strcmp(method,"pollLast");
+        bool get=!strcmp(method,"getFirst") || !strcmp(method,"getLast") || !strcmp(method,"element");
+        if (!nargs && (peek || poll || get || !strcmp(method,"pop") || !strcmp(method,"remove") ||
+                       !strcmp(method,"removeFirst") || !strcmp(method,"removeLast"))) {
+            if (!list->count) {
+                if (!peek && !poll) dvm__throw(vm,"java/util/NoSuchElementException","empty deque");
+                out->l=0;return true;
+            }
+            dvm_ref *a=dvm_array_data(vm,list->array);
+            unsigned pos=strstr(method,"Last")?list->count-1:0;
+            out->l=a[pos];
+            if (!peek && !get) {
                 list->count--;list->version++;
-                memmove(a,a+1,list->count*sizeof *a);
+                if (!pos) memmove(a,a+1,list->count*sizeof *a);
                 a[list->count]=0;
             }
             return true;

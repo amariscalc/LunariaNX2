@@ -14,10 +14,22 @@ STEPS = (
 
 def diagnose(lines):
     fields = {}
+    pending = ""
+    last_call = None
+    returned = 0
     display = {"window_content", "window_rendered"}
     allowed = {key for key, _ in STEPS} | {"apple_startup", "dex_jni_status"} | display
     for line in lines:
         key, sep, value = line.rstrip("\r\n").partition("=")
+        if sep and key == "dex_jni_status":
+            pending = value
+        if sep and key == "dex_jni":
+            match = re.fullmatch(r"[a-zA-Z0-9_/$]+\.([a-zA-Z0-9_$]+) result=(returned|blocked)", value)
+            if match:
+                name, outcome = match.groups()
+                returned += outcome == "returned"
+                last_call = (name, outcome, pending)
+            pending = ""
         if not sep or key not in allowed:
             continue
         if key in fields and key != "dex_jni_status":
@@ -54,6 +66,14 @@ def diagnose(lines):
     phase = STEPS[values.index("no")][1]
     result = f"Primera fase pendiente — {phase} ({status})."
     code = fields.get("dex_jni_status", "")
+    if last_call:
+        name, outcome, code = last_call
+        result += f" Llamadas JNI completadas — {returned}."
+        if outcome == "blocked":
+            return 3, result + f" {name} se detuvo sin devolver un resultado."
+        if re.fullmatch(r"-?[0-9]{1,20}", code):
+            return 3, result + f" {name} devolvió {code}."
+        return 3, result + f" {name} finalizó sin código entero registrado."
     if re.fullmatch(r"-?[0-9]{1,20}", code):
         result += f" Último resultado JNI registrado {code}."
     return 3, result

@@ -3,6 +3,68 @@
 #include <assert.h>
 
 typedef union dvm_value Value;
+static void test_adapters(AppJNI *jni)
+{
+    static BionicHeap heap;
+    BionicBus bus={.heap=&heap};
+    struct dvm *vm=jni->vm;
+    jni->level=1;
+    for (unsigned i=0;i<8;i++) {
+        uint64_t r[8]={0,3};
+        assert(app_jni(jni,&bus,175+i,r));
+        r[1]=r[0];
+        dvm_ref ref=jni->refs[r[1]].ref;
+        size_t bytes=3*dvm__elem_width("ZBCSIJFD"[i]);
+        assert(app_jni(jni,&bus,222,r));
+        r[2]=r[0];
+        unsigned char *p=bionic_heap_span(&heap,r[2],bytes);
+        assert(p);
+        memset(p,1,bytes);
+        assert(!app_jni(jni,&bus,191+i,r));
+        r[3]=1;
+        assert(app_jni(jni,&bus,223,r) && !memcmp(p,dvm_array_data(vm,ref),bytes));
+        p[bytes-1]=0;
+        r[3]=2;
+        assert(app_jni(jni,&bus,223,r) && !heap.used);
+        assert(((unsigned char*)dvm_array_data(vm,ref))[bytes-1]==1);
+        assert(!app_jni(jni,&bus,223,r));
+    }
+    app_pop(jni);
+    bionic_heap_clear(&heap);
+    struct startup_trace t={.jni=jni,.attached=true};
+    t.base=dvm_new_object(vm,dvm_find_class_or_external(vm,"android/content/Context"));
+    Value out={0},a[3]={{0}};
+    assert(android_context(&t,vm,"android/content/Context","getContentResolver",
+        "()Landroid/content/ContentResolver;",t.base,NULL,0,&out));
+    a[0]=out;a[1].l=dvm_new_string(vm,"android_id");
+    for (int i=0;i<2;i++) {
+        assert(android_context(&t,vm,"android/provider/Settings$Secure","getString",
+            "(Landroid/content/ContentResolver;Ljava/lang/String;)Ljava/lang/String;",0,a,2,&out));
+        assert(out.l==t.profile_id && strlen(dvm_string_utf8(vm,out.l))==16);
+    }
+    a[1].l=dvm_new_string(vm,"absent");a[2].i=12;
+    assert(android_context(&t,vm,"android/provider/Settings$System","getInt",
+        "(Landroid/content/ContentResolver;Ljava/lang/String;I)I",0,a,3,&out) && out.i==12);
+    dvm_ref text=dvm_new_string(vm,"Aé");
+    const unsigned char expected[][6]={{65,195,169},{65,63},{65,233},{254,255,0,65,0,233},{0,65,0,233},{65,0,233,0}};
+    const unsigned lengths[]={3,2,2,6,4,4};
+    for (int i=0;i<6;i++) {
+        a[0].l=dvm_new_string(vm,encoding_names[i]);
+        assert(charset_method(&t,vm,"forName","(Ljava/lang/String;)Ljava/nio/charset/Charset;",0,a,1,&out));
+        dvm_ref bytes=charset_bytes(&t,vm,text,out.l);
+        assert(bytes && dvm_array_length(vm,bytes)==lengths[i]);
+        assert(!memcmp(dvm_array_data(vm,bytes),expected[i],lengths[i]));
+    }
+    assert(parse_integer(vm,dvm_new_string(vm,"-9223372036854775808"),10,true,&out) && out.j==INT64_MIN);
+    assert(parse_integer(vm,dvm_new_string(vm,"2147483648"),10,false,&out) && dvm_exception(vm));
+    dvm_clear_exception(vm);
+    size_t before=vm->managed_bytes;
+    dvm_ref bytes=dvm_new_array(vm,'B',"B",500);
+    assert(bytes && vm->managed_bytes>=before+500);
+    dvm__discard_temporary(vm,bytes);
+    assert(vm->managed_bytes==before && !dvm_new_array(vm,'B',"B",DVM_MANAGED_LIMIT));
+    puts("PASS JNI primitive array copies, profile settings, six charsets, integer bounds and memory quota");
+}
 static void test_bytes(AppJNI *jni)
 {
     static BionicHeap heap;
@@ -407,6 +469,7 @@ int main(int argc,char **argv)
     test_bytes(jni);test_unicode(jni);test_java_files(jni);test_private_files(jni->vm);
     test_prefs(vm);
     test_thread(vm);
+    test_adapters(jni);
     test_reflection(vm);
     assert(argc==3);test_activity(argv[1],argv[2]);
     free(jni);dvm_destroy(vm);

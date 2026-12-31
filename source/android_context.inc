@@ -2,6 +2,38 @@ static bool android_context(struct startup_trace *trace,struct dvm *vm,const cha
     const char *method,const char *sig,dvm_ref self,const union dvm_value *args,int nargs,
     union dvm_value *out)
 {
+    if (!self && trace->resolver && nargs>=2 && args[0].l==trace->resolver &&
+        (!strcmp(cls,"android/provider/Settings$Secure") ||
+         !strcmp(cls,"android/provider/Settings$Global") ||
+         !strcmp(cls,"android/provider/Settings$System"))) {
+        const char *key=dvm_string_utf8(vm,args[1].l);
+        if (!key) return false;
+        /* One volatile user profile per single-app VM. Do not copy any host identifiers. */
+        if (nargs==2 && !strcmp(method,"getString") &&
+            !strcmp(sig,"(Landroid/content/ContentResolver;Ljava/lang/String;)Ljava/lang/String;")) {
+            if (!strcmp(cls,"android/provider/Settings$Secure") && !strcmp(key,"android_id")) {
+                if (!trace->profile_id) {
+                    uint64_t id;
+#ifdef __SWITCH__
+                    randomGet(&id,sizeof id);
+#else
+                    if (getentropy(&id,sizeof id)) return false;
+#endif
+                    char text[17];
+                    snprintf(text,sizeof text,"%016" PRIx64,id);
+                    trace->profile_id=dvm_new_string(vm,text);
+                    if (!trace->profile_id) return false;
+                    dvm_pin(vm,trace->profile_id);
+                }
+                out->l=trace->profile_id;
+            } else out->l=0;
+            return true;
+        }
+        if (nargs==3 && !strcmp(method,"getInt") &&
+            !strcmp(sig,"(Landroid/content/ContentResolver;Ljava/lang/String;I)I")) {
+            out->i=args[2].i;return true;
+        }
+    }
     if (!self || !trace->jni || strncmp(cls,"android/",8)) return false;
     if (!strcmp(cls,"android/database/sqlite/SQLiteOpenHelper")) {
         /* Opening a connection is deferred until getReadable/WritableDatabase. */
@@ -41,6 +73,13 @@ static bool android_context(struct startup_trace *trace,struct dvm *vm,const cha
         return true;
     }
     if (!trace->attached || nargs) return false;
+    if (!strcmp(method,"getContentResolver") && !strcmp(sig,"()Landroid/content/ContentResolver;")) {
+        if (!trace->resolver) {
+            trace->resolver=dvm_new_object(vm,dvm_find_class_or_external(vm,"android/content/ContentResolver"));
+            if (trace->resolver) dvm_pin(vm,trace->resolver);
+        }
+        out->l=trace->resolver;return out->l!=0;
+    }
     if (!strcmp(method,"getApplicationContext")) {out->l=trace->application;return true;}
     if (!strcmp(method,"getBaseContext")) {out->l=trace->base;return true;}
     if (!strcmp(method,"getPackageName")) {out->l=dvm_new_string(vm,trace->package);return out->l!=0;}

@@ -60,3 +60,9 @@ bool android_canonical_path(AndroidRuntime *,const char *,char *,size_t);
 bool android_app_dirs(AndroidRuntime *,const char *);
 bool android_file_access(AndroidRuntime *,const char *,unsigned);
 int android_file_children(AndroidRuntime *,const char *,const char **,unsigned);
+
+/* Libraries owned and pinned by the current guest VM. Never dispatch to host libdl. */
+typedef uint64_t (*GuestExport)(void *image,const char *name);
+bool android_publish_library(AndroidRuntime *,const char *,void *,GuestExport);
+typedef struct { unsigned opens,missing,symbols,unresolved,closes; } GuestLinkStats;
+GuestLinkStats android_link_stats(const AndroidRuntime *);

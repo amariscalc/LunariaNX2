@@ -1,3 +1,6 @@
+#include "java_stack.inc"
+#include "java_numbers.inc"
+#include "java_charset.inc"
 #include "java_threads.inc"
 static dvm_ref boxed_boolean(struct startup_trace *t,struct dvm *vm,int value)
 {
@@ -14,6 +17,15 @@ static bool java_core(struct startup_trace *trace,struct dvm *vm,const char *cls
     const char *method,const char *sig,dvm_ref self,const union dvm_value *args,int nargs,
     union dvm_value *out)
 {
+    if (!self && nargs==1 && !strcmp(cls,"java/lang/Character") && !strcmp(method,"isDigit")) {
+        out->i=decimal_digit(args[0].i)>=0;return true;
+    }
+    if (!self && (nargs==1 || nargs==2) &&
+        ((!strcmp(cls,"java/lang/Long") && !strcmp(method,"parseLong")) ||
+         (!strcmp(cls,"java/lang/Integer") && !strcmp(method,"parseInt"))))
+        return parse_integer(vm,args[0].l,nargs==2?args[1].i:10,method[5]=='L',out);
+    if (!strcmp(cls,"java/nio/charset/Charset"))
+        return charset_method(trace,vm,method,sig,self,args,nargs,out);
     if (self && !strcmp(cls,"java/util/concurrent/TimeUnit") && nargs>=1) {
         static const int64_t nanos[]={1,1000,1000000,1000000000,60000000000LL,3600000000000LL,86400000000000LL};
         static const char *names[]={"toNanos","toMicros","toMillis","toSeconds","toMinutes","toHours","toDays"};
@@ -47,6 +59,7 @@ static bool java_core(struct startup_trace *trace,struct dvm *vm,const char *cls
         char hex[9];snprintf(hex,sizeof hex,"%x",(unsigned)args[0].i);
         out->l=dvm_new_string(vm,hex);return out->l!=0;
     }
+    if (java_stack(vm,cls,method,sig,self,nargs,out)) return true;
     if (java_threads(trace,vm,cls,method,self,args,nargs,out)) return true;
     if (!strcmp(cls,"java/lang/Runtime")) {
         if (!self && !strcmp(method,"getRuntime") && !nargs) {
@@ -55,6 +68,10 @@ static bool java_core(struct startup_trace *trace,struct dvm *vm,const char *cls
                 if (trace->runtime) dvm_pin(vm,trace->runtime);
             }
             out->l=trace->runtime;return out->l!=0;
+        }
+        if (self && self==trace->runtime && !nargs && !strcmp(sig,"()J")) {
+            if (!strcmp(method,"maxMemory") || !strcmp(method,"totalMemory")) {out->j=DVM_MANAGED_LIMIT;return true;}
+            if (!strcmp(method,"freeMemory")) {out->j=DVM_MANAGED_LIMIT-vm->managed_bytes;return true;}
         }
         if (self && self==trace->runtime && !strcmp(method,"availableProcessors") && !nargs) {
             out->i=1;return true; /* single guest execution thread */
@@ -233,11 +250,25 @@ static bool java_core(struct startup_trace *trace,struct dvm *vm,const char *cls
         const char *text=dvm_string_utf8(vm,self);
         if (!text) return false;
         size_t n=strlen(text);
+        if (!nargs && !strcmp(method,"trim")) {
+            JavaUnits u;
+            if (!java_units(dvm__obj(vm,self),&u)) return false;
+            size_t a=0,b=u.length;
+            while (a<b && u.data[a]<=32) a++;
+            while (b>a && u.data[b-1]<=32) b--;
+            out->l=a || b<u.length?java_string_units(vm,u.data+a,b-a):self;
+            free(u.data);return out->l!=0;
+        }
+        if (nargs==1 && !strcmp(method,"getBytes") && !strcmp(sig,"(Ljava/nio/charset/Charset;)[B")) {
+            if (!args[0].l) {dvm__throw(vm,"java/lang/NullPointerException","charset");return true;}
+            out->l=charset_bytes(trace,vm,self,args[0].l);return out->l!=0;
+        }
         if (!strcmp(method,"getBytes") && !strcmp(sig,"()[B")) {
             out->l=java_utf8_array(vm,self);return out->l!=0;
         }
         if ((!nargs && (!strcmp(method,"hashCode") || !strcmp(method,"length"))) ||
             (nargs==1 && !strcmp(method,"charAt")) ||
+            (nargs==2 && !strcmp(method,"subSequence") && !strcmp(sig,"(II)Ljava/lang/CharSequence;")) ||
             ((nargs==1 || nargs==2) && !strcmp(method,"substring"))) {
             JavaUnits u;
             if (!java_units(dvm__obj(vm,self),&u)) return false;

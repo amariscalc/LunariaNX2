@@ -46,4 +46,5 @@ void ndk_unregister_fixture(GuestRegistration *);
 bool ndk_fixture_onload(const unsigned char *,size_t,uint32_t *,size_t *);
 bool ndk_roundtrip(GuestRegistration *,JniIntBridge *,uint64_t *);
 AndroidRuntime *ndk_runtime(NdkImage *);
-bool ndk_java_method(NdkImage *,const char *,const char *,const uint64_t *,unsigned,uint64_t *);
+typedef enum { NDK_UNRESOLVED, NDK_RETURNED, NDK_BLOCKED } NdkCallStatus;
+NdkCallStatus ndk_java_method(NdkImage *,const char *,const char *,const uint64_t *,unsigned,uint64_t *);

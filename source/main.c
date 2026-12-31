@@ -111,7 +111,7 @@ int main(void)
     PadState pad;
     padInitializeDefault(&pad);
 
-    puts("Lunaria NX2 0.24.0 - Android compatibility");
+    puts("Lunaria NX2 0.25.0 - Android compatibility");
     puts("Apple Music startup test | @amariscalc\n");
     puts("NRO entry and console: PASS");
 #ifndef LUNARIA_ZLIB
@@ -143,7 +143,7 @@ int main(void)
     if (log) {
         int written = fprintf(log, "nro_entry=pass\nthread=%s\ndex_parser=%s\ndex_execute=%s\ndex_result=%d\n",
                               thread_ok ? "pass" : "fail", dex_ok ? "pass" : "fail", execute_ok ? "pass" : "fail", actual);
-        fprintf(log,"runtime_version=0.24.0\nbionic_selftest=%s\n",bridge_ok?"pass":"fail");
+        fprintf(log,"runtime_version=0.25.0\nbionic_selftest=%s\n",bridge_ok?"pass":"fail");
         uint64_t native = 0;
         bool native_ok = probe_native(&native);
         printf("Dalvik to registered ARM64: %s\n",native_ok ? "PASS" : "FAIL");

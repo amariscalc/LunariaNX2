@@ -142,7 +142,19 @@ if (( $# )); then
     # This profile is a regression checkpoint. Changes require inspection, never
     # turn a different exception (or a real launch) into a passing old baseline.
     grep -Fqx 'dex_jni_path=directory' "$TMP/log"
-    grep -Fqx 'dex_jni_status=-45075' "$TMP/log"
+    grep -Fqx 'guest_link=opens:3 missing:0 symbols:9 unresolved:0 closes:0' "$TMP/log"
+    [[ $(grep -c '^dex_jni=.* result=returned$' "$TMP/log") == 16 ]]
+    [[ $(grep -c '^dex_jni_steps=[1-9][0-9]*$' "$TMP/log") == 16 ]]
+    [[ $(grep -c '^dex_jni_status=0$' "$TMP/log") == 10 ]]
+    [[ $(grep -c '^dex_jni_status=' "$TMP/log") == 11 ]]
+    if grep -Eq '^(ndk_stop_offset|ndk_step_limit|ndk_import_failed|jni_unimplemented_slot|unimplemented_external)=|^dex_jni=.* result=blocked' "$TMP/log"; then
+        echo 'Unexpected native or JVM stop' >&2
+        exit 1
+    fi
+    grep -Fqx 'dex_jni=org/bytedeco/javacpp/IntPointer.put result=returned' "$TMP/log"
+    grep -Fqx 'dex_jni=com/apple/android/music/foothill/javanative/FootHillPublic$Companion.FairPlayInitContext result=returned' "$TMP/log"
+    [[ $(grep '^dex_jni_status=' "$TMP/log" | tail -1) == dex_jni_status=-42032 ]]
+    echo 'PASS 16 returned JNI calls. Launch still blocked at FairPlayInitContext (-42032).'
     grep -Fqx "apple_detail=$detail" "$TMP/log"
     grep -Fqx "guest_exception_at=$origin" "$TMP/log"
     grep -q '^apple_created=no$' "$TMP/log"
@@ -152,14 +164,15 @@ if (( $# )); then
 else
     grep -q '^apple_startup=skip_missing_dex$' "$TMP/log"
 fi
-grep -E '^(dex_jni|guest_exception_at|package_version_code|elf_dependency|guest_open|preferences_open|worker_queued|application_class_init|unimplemented_external|lifecycle=|launcher_|app_directories|window_|ndk_|support_|xml_|apple_|load_library_request=)' "$TMP/log" | grep -Ev '^(ndk|support|xml)_(import|call)='
+grep -E '^(guest_link|dex_jni|guest_exception_at|package_version_code|elf_dependency|guest_open|preferences_open|worker_queued|application_class_init|unimplemented_external|lifecycle=|launcher_|app_directories|window_|ndk_|support_|xml_|apple_|load_library_request=)' "$TMP/log" | grep -Ev '^(ndk|support|xml)_(import|call)='
 "$TMP/console" > "$TMP/mock-screen" 2> "$TMP/mock-errors" || { cat "$TMP/mock-errors"; exit 1; }
 log=switch/lunaria-probe/probe.log
 if (( $# )); then grep -q "^icon_frame=pass side=96$" "$log"; fi
 for field in jni_registered_roundtrip nro_entry thread dex_parser dex_execute dex_native bionic_selftest java_load_library controller_a; do
     grep -q "^${field}=pass$" "$log"
 done
-diff <(grep -E '^(dex_jni|guest_exception_at|package_version_code|application_class_init|lifecycle=|launcher_|app_directories|window_|jni_arm64_dalvik|loader_missing|ndk_|apple_|xml_|support_|load_library_request=)' "$TMP/log") <(grep -E '^(dex_jni|guest_exception_at|package_version_code|application_class_init|lifecycle=|launcher_|app_directories|window_|jni_arm64_dalvik|loader_missing|ndk_|apple_|xml_|support_|load_library_request=)' "$log")
+# Per-call step counts vary with the VM-local profile. Compare ordered outcomes.
+diff <(grep -E '^(guest_link|dex_jni(=|_status=|_path=)|guest_exception_at|package_version_code|application_class_init|lifecycle=|launcher_|app_directories|window_|jni_arm64_dalvik|loader_missing|ndk_|apple_|xml_|support_|load_library_request=)' "$TMP/log") <(grep -E '^(guest_link|dex_jni(=|_status=|_path=)|guest_exception_at|package_version_code|application_class_init|lifecycle=|launcher_|app_directories|window_|jni_arm64_dalvik|loader_missing|ndk_|apple_|xml_|support_|load_library_request=)' "$log")
 grep '^pcm_' "$log"
 grep -q '^pcm_result=drained$' "$log"
 grep -q '^pcm_result=cancelled$' "$log"

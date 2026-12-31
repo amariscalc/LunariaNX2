@@ -11,7 +11,7 @@ static bool lifecycle_call(struct dvm *vm,struct startup_trace *trace,struct dvm
 }
 static const char *run_activity(struct dvm *vm,struct startup_trace *trace,const LaunchInfo *launch)
 {
-    if (!trace->created || dvm_exception(vm) || trace->external_calls) return "blocked_application";
+    if (trace->native_stop || !trace->created || dvm_exception(vm) || trace->external_calls) return "blocked_application";
     struct dvm_class *target=dvm_find_class(vm,launch->activity);
     if (!target || !dvm_init_class(vm,target) || trace->external_calls) return "blocked_launcher_class";
     trace->activity=dvm_new_object(vm,target);

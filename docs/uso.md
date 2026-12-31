@@ -13,7 +13,7 @@ El script crea un directorio temporal, prepara los APK originales, compila el in
 
 La línea `dex_jni_path=directory` indica que el resultado de convertir una cadena de ruta a bytes corresponde a un directorio del sistema de archivos virtual. Se comprueba sin crear el directorio ni escribir su nombre en el registro. Esta comprobación por sí sola no certifica que un servicio de Android esté disponible ni que la aplicación pueda completar sus operaciones allí.
 
-Para revisar un registro de la SD ejecuta `python3 diagnose.py /ruta/probe.log`. El resumen indica la primera fase pendiente y el último resultado JNI disponible. Devuelve 0 si se registró el envío de la ventana, 3 si no se alcanzó y 2 si el registro es incompleto o contradictorio.
+Para revisar un registro de la SD ejecuta `python3 diagnose.py /ruta/probe.log`. El resumen indica la primera fase pendiente y el número de llamadas JNI completadas y el resultado de la última. Si la última queda bloqueada, el resumen evita atribuirle el código de la anterior. Devuelve 0 si se registró el envío de la ventana, 3 si no se alcanzó y 2 si el registro es incompleto o contradictorio.
 
 ### Interpretar el primer fotograma
 
@@ -47,7 +47,7 @@ La suite comprueba el estado observado, incluido el punto de parada. Un resultad
 
 1. En Windows abre `Lunaria.cmd`, elige **0** y facilita la ruta del APKM o XAPK. En Linux o WSL utiliza la primera orden de abajo. Elige un destino nuevo. El preparador valida el perfil local, conserva las firmas y copia el APK base, ARM64 y una sola densidad.
 2. Para compilar ejecuta la segunda orden en Bash. Se requieren devkitA64, libounce y las herramientas de devkitPro, o una imagen local de Docker `ounce-devkit:latest` seleccionable con `OUNCE_IMAGE`. Se necesita zlib para el destino en `$DEVKITPRO/portlibs/switch` o en `ZLIB_ROOT`. Sin zlib, las pruebas básicas siguen disponibles y se bloquea la lectura del paquete.
-3. Tras una compilación correcta, extrae `build/Lunaria-NX2-0.24.0-SD.zip` en la raíz de la SD. Copia también el contenido de `stage/` a esa raíz para situar los APK en `/switch/lunaria-probe/apple/`. El ZIP para SD solo contiene el NRO y los cuatro archivos de prueba propios.
+3. Tras una compilación correcta, extrae `build/Lunaria-NX2-0.25.0-SD.zip` en la raíz de la SD. Copia también el contenido de `stage/` a esa raíz para situar los APK en `/switch/lunaria-probe/apple/`. El ZIP para SD solo contiene el NRO y los cuatro archivos de prueba propios.
 4. Abre **Lunaria NX2 Probe** en hbmenu. Conserva una copia de `/switch/lunaria-probe/probe.log` antes de reiniciar, ya que cada ejecución reemplaza el registro.
 
 ```bash
@@ -71,6 +71,12 @@ La combinación válida usa `com.apple.android.music.apk`, `config.arm64_v8a.apk
 El modo heredado `preparar-apple-dex.py` analiza archivos sueltos y carece del recorrido completo desde el manifiesto. El asistente conserva las opciones independientes de ADB para quien ya disponga de Ouncarium. La opción predeterminada funciona sin esas herramientas y no se ha incorporado una imagen del sistema.
 
 ## Implementación y límites
+
+- Cada máquina virtual crea un perfil temporal con un identificador aleatorio de 64 bits. Se conserva durante esa ejecución, sin copiar el identificador de otro dispositivo ni escribirlo en los registros. El servicio de ajustes permite consultas de lectura y valores predeterminados.
+- La cuota de 128 MiB cubre cabeceras de objetos, campos, cadenas y matrices. Los metadatos de la VM y las asignaciones nativas se contabilizan aparte. El intérprete limita cada entrada JNI desde Java a 128 millones de pasos, con un máximo acumulado de 256 millones. Los contadores pueden variar entre ejecuciones.
+- `guest_link` resume las búsquedas del cargador en las bibliotecas de la aplicación. `dex_jni_steps` mide las instrucciones de cada llamada. `result=returned` indica que el método devolvió el control a Java, incluso si devolvió un error. `ndk_step_limit`, `ndk_stop_offset` y `jni_unimplemented_slot` identifican paradas del intérprete.
+- El puente admite los ocho tipos de matrices primitivas, copias JNI críticas y llamadas con argumentos en matrices de valores JNI. La lectura y escritura de campos por JNI admite enteros y referencias. Los campos flotantes quedan pendientes.
+
 
 - `source/ndk_image.c` resuelve símbolos con tablas SysV o GNU y sigue las dependencias conocidas del APK. Separa los constructores ELF de la entrada JNI. `source/ndk_cpu.inc` ejecuta un subconjunto ARM64 con memoria de invitado y límites de pasos. Una importación enlazada puede tener solo parte de la API implementada.
 - `source/app_jni.inc` y `source/java_native.inc` gestionan referencias locales y globales, llamadas DEX, exportaciones JNI y copias de arrays. El puente convierte las cadenas entre UTF-16, UTF-8 y UTF-8 modificado. Algunas operaciones de Java todavía se limitan a ASCII. La compatibilidad con Java, Kotlin y la reflexión es parcial.

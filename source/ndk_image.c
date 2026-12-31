@@ -179,13 +179,25 @@ static uint64_t find_export(NdkImage *im,const char *wanted,int64_t add,const ch
         if (!read_table(im,im->symtab+i*sizeof symbol,&symbol,sizeof symbol)) return 0;
         const char *name=label(&ctx,symbol.st_name);
         if (!name || strcmp(wanted,name)) continue;
-        if (version && !defines_version(&ctx,i,version)) continue;
+        if (version && *version && !defines_version(&ctx,i,version)) continue;
+        if (version && !*version) {
+            /* dlsym without an explicit version selects the default export. */
+            unsigned visibility=symbol.st_other&3,bind=ELF64_ST_BIND(symbol.st_info);
+            if ((visibility!=0 && visibility!=3) || (bind!=STB_GLOBAL && bind!=STB_WEAK)) continue;
+            uint16_t key=1;
+            if (im->versym && !read_table(im,im->versym+2ull*i,&key,sizeof key)) return 0;
+            if (!key || (key&0x8000)) continue;
+        }
         if (!segment(im,symbol.st_value,1)) return 0;
         return im->bias+symbol.st_value+(uint64_t)add;
     }
     return 0;
 }
 
+static uint64_t guest_export(void *image,const char *name)
+{
+    return find_export(image,name,0,"");
+}
 static uint64_t exported(NdkImage *im,const char *wanted,int64_t add)
 {
     return find_export(im,wanted,add,NULL);
@@ -639,6 +651,9 @@ NdkImage *ndk_link_xml(NdkImage *cxx,const char *path,NdkReport *r,FILE *log)
             c->xml=NULL;ndk_discard(xml);return NULL;
         }
     }
+    if (!android_publish_library(c->bus.runtime,"libxml2.so",xml,guest_export)) {
+        c->xml=NULL;ndk_discard(xml);return NULL;
+    }
     if (log) fprintf(log,"xml_strlen=pass\nxml_cases=3\n");
     return xml;
 }
@@ -671,6 +686,7 @@ bool ndk_link_support(NdkImage *cxx,unsigned k,const char *path,FILE *log,Androi
         if (done==im->init_count && log) fprintf(log,"support_%u_total_steps=%u\n",k,c->steps);
         if (done!=im->init_count) {c->ready=false;return false;}
     }
+    if (!android_publish_library(c->bus.runtime,support_names[k],im,guest_export)) return false;
     /* A transitive DT_NEEDED edge runs ELF constructors. Java loads alone
      * request the module's JNI_OnLoad callback. */
     if (call && im->jni && !im->onload_done) {
@@ -697,12 +713,12 @@ AndroidRuntime *ndk_runtime(NdkImage *im) {return im && im->cpu?im->cpu->bus.run
 
 /* JNI short name first, then the parameter-qualified name. Restrict resolution
  * to loaded support libraries and a guest executable segment. */
-bool ndk_java_method(NdkImage *im,const char *short_name,const char *long_name,
+NdkCallStatus ndk_java_method(NdkImage *im,const char *short_name,const char *long_name,
                      const uint64_t *args,unsigned n,uint64_t *result)
 {
     Cpu *c=im?im->cpu:NULL;
     if (!c || !c->ready || !short_name || !long_name || !args || !result ||
-        n<1 || n>7 || !c->app_call || c->in_onload) return false;
+        n<1 || n>7 || !c->app_call || c->in_onload) return NDK_BLOCKED;
     Reg fn=0;
     for (unsigned pass=0;pass<2 && !fn;pass++) {
         for (unsigned i=0;i<SUPPORT_MAX && !fn;i++) {
@@ -711,15 +727,18 @@ bool ndk_java_method(NdkImage *im,const char *short_name,const char *long_name,
             fn=exported(lib,pass?long_name:short_name,0);
             if (!fn) continue;
             const Elf64_Phdr *p=segment(lib,fn-lib->bias,4);
-            if (!p || !(p->p_flags&PF_X) || (fn&3)) return false;
+            if (!p || !(p->p_flags&PF_X) || (fn&3)) return NDK_BLOCKED;
         }
     }
-    if (!fn) return false;
+    if (!fn) return NDK_UNRESOLVED;
     Reg registers[8]={APP_ENV};
     memcpy(registers+1,args,n*sizeof *args);
     c->in_onload=true;
+    unsigned before=c->steps;
+    c->step_limit=before<128000000u?before+128000000u:256000000u;
     bool ok=guest_args(c,fn,registers,n+1);
+    if (c->log) fprintf(c->log,"dex_jni_steps=%u\n",c->steps-before);
     c->in_onload=false;
-    if (!ok) {c->ready=false;return false;}
-    *result=c->x[0];return true;
+    if (!ok) {c->ready=false;return NDK_BLOCKED;}
+    *result=c->x[0];return NDK_RETURNED;
 }

@@ -188,11 +188,41 @@ static void format_test(void)
     assert(C(vsnprintf,7500,3,6800,6900)==4 && EQ(7500,"74"));
 }
 #include "modules.inc"
+static U example_export(void *image,const char *name)
+{
+    return !strcmp(name,"answer")?*(U*)image:0;
+}
+static void link_test(void)
+{
+    static U value=42,other=55;
+    assert(android_publish_library(b.runtime,"libcase.so",&value,example_export));
+    assert(android_publish_library(b.runtime,"libcase.so",&value,example_export));
+    assert(!android_publish_library(b.runtime,"libcase.so",&other,example_export));
+    assert(!android_publish_library(b.runtime,"../libcase.so",&value,example_export));
+    assert(!DL(dlopen,S(15000,"/tmp/libcase.so"),2));
+    assert(DL(dlerror,0) && !DL(dlerror,0));
+    U h=DL(dlopen,S(15000,"libcase.so"),2);
+    assert(h && DL(dlopen,S(15000,"lib/libcase.so"),2)==h);
+    assert(!DL(dlsym,h,S(15200,"missing")) && DL(dlerror,0));
+    assert(!DL(dlclose,h) && DL(dlsym,h,S(15200,"answer"))==value);
+    assert(!DL(dlclose,h) && !DL(dlsym,h,15200));
+    assert(DL(dlclose,h)==UINT32_MAX && DL(dlerror,0));
+    assert(DL(dlopen,15000,2)==h);
+    GuestLinkStats stats=android_link_stats(b.runtime);
+    assert(stats.opens==3 && stats.missing==1 && stats.symbols==1 &&
+           stats.unresolved==1 && stats.closes==2);
+    AndroidRuntime *old=b.runtime;
+    b.runtime=android_create();assert(b.runtime);
+    assert(!DL(dlopen,15000,2) && !DL(dlsym,h,15200));
+    android_destroy(b.runtime);b.runtime=old;
+    assert(!DL(dlclose,h));
+    puts("PASS VM-local library handles, repeated opens, errors, close and isolation");
+}
 int main(void)
 {
     b.runtime=android_create();assert(b.runtime);
     android_callback(b.runtime,cb,NULL);
-    sync_test();files_test();text_test();system_test();format_test();modules();
+    sync_test();files_test();text_test();system_test();format_test();modules();link_test();
     U mask=C(umask,0027);
     assert(C(umask,mask)==0027);
     assert(!C(pthread_rwlock_init,12000,0));

@@ -52,7 +52,13 @@ static bool java_native(void *user,struct dvm *vm,const char *cls,const char *me
         else if (strchr("ZBCSI",*arg)) regs[i+1]=(uint32_t)args[i].i;
         else ok=false;
     }
-    ok=ok && arg==end && ndk_java_method(trace->cxx,symbol,qualified,regs,nargs+1,&raw);
+    NdkCallStatus status=ok && arg==end?
+        ndk_java_method(trace->cxx,symbol,qualified,regs,nargs+1,&raw):NDK_UNRESOLVED;
+    ok=status==NDK_RETURNED && !dvm_exception(vm);
+    if (status==NDK_BLOCKED && !dvm_exception(vm)) {
+        trace->native_stop=true;
+        dvm__throw(vm,"java/lang/InternalError","Guest JNI execution stopped in %.96s",method);
+    }
     if (ok) {
         switch (end[1]) {
             case 'L': case '[':

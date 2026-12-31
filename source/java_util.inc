@@ -1,3 +1,4 @@
+#include "java_references.inc"
 #include "java_lists.inc"
 #include "java_atomic.inc"
 /* Single guest thread. Keys and values are VM handles owned by this VM. */
@@ -122,16 +123,7 @@ static bool java_util(struct dvm *vm,const char *cls,const char *method,const ch
             out->l=method[0]=='g'?old:*p;return true;
         }
     }
-    if (o && o->cls && (!strcmp(o->cls->name,"java/lang/ref/SoftReference") ||
-        !strcmp(o->cls->name,"java/lang/ref/WeakReference"))) {
-        if (!strcmp(method,"<init>") && nargs==1 && !o->data) {
-            if (!(o->data=malloc(sizeof(dvm_ref)))) return false;
-            *(dvm_ref *)o->data=args[0].l;return true;
-        }
-        if (!o->data) return false;
-        if (!strcmp(method,"get")) {out->l=*(dvm_ref*)o->data;return true;}
-        if (!strcmp(method,"clear")) {*(dvm_ref*)o->data=0;return true;}
-    }
+    if (self && reference_method(vm,cls,method,self,args,nargs,out)) return true;
     if (o && !strcmp(cls,"java/lang/Enum")) {
         typedef struct { dvm_ref name; int ordinal; } EnumData;
         EnumData *e=o->data;
@@ -213,9 +205,8 @@ static bool java_util(struct dvm *vm,const char *cls,const char *method,const ch
         if (delegate && delegate->has_code) return dvm_call(vm,delegate,self,args,nargs,out);
         cls="java/util/Map";
     }
-    bool deque=!strcmp(cls,"java/util/ArrayDeque") || !strcmp(cls,"java/util/Deque") ||
-               !strcmp(cls,"java/util/LinkedList");
-    if (o && (deque || !strcmp(cls,"java/util/EnumMap") || !strcmp(cls,"java/util/concurrent/ConcurrentHashMap") || !strcmp(cls,"java/util/concurrent/ConcurrentMap") || !strcmp(cls,"java/util/LinkedHashMap") || !strcmp(cls,"java/util/HashMap") || !strcmp(cls,"java/util/WeakHashMap") ||
+    bool properties=!strcmp(cls,"java/util/Properties");
+    if (o && (properties || !strcmp(cls,"java/util/Hashtable") || !strcmp(cls,"java/util/EnumMap") || !strcmp(cls,"java/util/concurrent/ConcurrentHashMap") || !strcmp(cls,"java/util/concurrent/ConcurrentMap") || !strcmp(cls,"java/util/LinkedHashMap") || !strcmp(cls,"java/util/HashMap") || !strcmp(cls,"java/util/WeakHashMap") ||
               !strcmp(cls,"java/util/Map"))) {
         if (!strcmp(method,"<init>") && (!nargs || (!strcmp(sig,"(I)V") && args[0].i>=0)) && !o->data) {
             o->data=calloc(1,sizeof(MiniMap));return o->data!=NULL;
@@ -229,16 +220,13 @@ static bool java_util(struct dvm *vm,const char *cls,const char *method,const ch
         }
         MiniMap *map=o->data;
         if (!map || !o->cls || strncmp(o->cls->name,"java/util/",10)) return false;
-        if (deque && !strcmp(method,"peek")) {
-            out->l=map->count?map->items[map->count-1].value:0;return true;
-        }
         if (!strcmp(method,"size")) {out->i=map->count;return true;}
         if (!strcmp(method,"isEmpty")) {out->i=map->count==0;return true;}
-        if (!deque && !nargs && (!strcmp(method,"entrySet") || !strcmp(method,"keySet") || !strcmp(method,"values"))) {
+        if (!nargs && (!strcmp(method,"entrySet") || !strcmp(method,"keySet") || !strcmp(method,"values"))) {
             unsigned kind=method[0]=='k'?1:method[0]=='v'?2:0;
             return map_view_new(vm,kind==2?"java/util/HashMap$Values":"java/util/HashMap$EntrySet",(MapView){self,0,0,kind},out);
         }
-        if (!deque && (nargs==1 || nargs==2)) {
+        if ((nargs==1 || nargs==2)) {
             dvm_ref key=args[0].l;
             const char *text=dvm_string_utf8(vm,key);
             unsigned i=0;
@@ -249,6 +237,16 @@ static bool java_util(struct dvm *vm,const char *cls,const char *method,const ch
                 if (text && other && !strcmp(text,other)) break;
             }
             out->l=i<map->count?map->items[i].value:0;
+            if (properties && !strcmp(method,"getProperty")) {
+                if (!dvm_string_utf8(vm,out->l)) out->l=nargs==2?args[1].l:0;
+                return true;
+            }
+            if (properties && !strcmp(method,"setProperty") && nargs==2) {
+                if (!key || !args[1].l) {
+                    dvm__throw(vm,"java/lang/NullPointerException","setProperty");return true;
+                }
+                method="put";
+            }
             if (!strcmp(method,"get")) return true;
             if (!strcmp(method,"containsKey")) {out->i=i<map->count;return true;}
             if ((!strcmp(method,"put") || !strcmp(method,"putIfAbsent")) && nargs==2) {

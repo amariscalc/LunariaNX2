@@ -151,6 +151,7 @@ enum dvm_obj_kind {
 };
 
 struct dvm_object {
+  size_t charged;
   struct dvm_class *cls;
   enum dvm_obj_kind kind;
   uint32_t pins;
@@ -208,6 +209,7 @@ struct dvm_object {
 
 /* Objects per heap block.  Big enough that growth is rare, small enough that
  * a VM which allocates a handful of objects does not reserve a megabyte. */
+#define DVM_MANAGED_LIMIT (128u * 1024u * 1024u)
 #define DVM_HEAP_BLOCK 4096u
 
 #define DVM_MAX_FRAMES 256
@@ -300,6 +302,7 @@ struct dvm {
   struct dvm_object **heap_blocks;
   uint32_t heap_nblocks;
   uint32_t heap_size, heap_cap;
+  size_t managed_bytes;
   uint32_t free_head;
   struct dvm_call_frame *live_frames;
   uint64_t next_frame_serial;

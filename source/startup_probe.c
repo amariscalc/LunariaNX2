@@ -5,6 +5,11 @@
 #include <dirent.h>
 #include <errno.h>
 #include <inttypes.h>
+#ifdef __SWITCH__
+#include <switch.h>
+#else
+#include <unistd.h>
+#endif
 #include <time.h>
 #include <stdio.h>
 #include <string.h>
@@ -85,9 +90,9 @@ struct startup_trace {
     AppJNI *jni;
     dvm_ref streams[2],application,base,activity;
     dvm_ref booleans[2],runtime,units[7],locale_root;
-    const LaunchInfo *launch;dvm_ref manager,app_info,package_info;
+    const LaunchInfo *launch;dvm_ref manager,app_info,package_info,resolver,profile_id,charsets[6];
     struct {dvm_ref name,ref;} prefs[32];
-    bool oncreate,created,activity_called,activity_created;
+    bool oncreate,created,activity_called,activity_created,native_stop;
     bool initialized,attached,super_created; const char *package;
     FILE *log;
     unsigned external_calls;
@@ -480,9 +485,15 @@ void probe_startup_display(FILE *log,PresentFrame show,void *context)
             if (log) fprintf(log,"application_class_init=%s\n",initialized?"returned":"failed");
             if (initialized && !trace.library_failures && !trace.external_calls && apk_active())
                 status=run_application(vm,&trace,cls,&launch);
+            if (trace.native_stop) status="blocked_native_execution";
             if (dvm_exception(vm))
                 dvm_describe_exception(vm,dvm_exception(vm),detail,sizeof detail);
         }
+    }
+    if (trace.cxx && log) {
+        GuestLinkStats link=android_link_stats(ndk_runtime(trace.cxx));
+        fprintf(log,"guest_link=opens:%u missing:%u symbols:%u unresolved:%u closes:%u\n",
+            link.opens,link.missing,link.symbols,link.unresolved,link.closes);
     }
     submit_activity(&trace,show,context);
     free(trace.window);

@@ -25,7 +25,7 @@ typedef struct GuestCPU {
     BionicExits exits;
     Reg exclusive;unsigned exclusive_size;
     Reg x[32],pc,v[32][2];
-    unsigned steps,completed,imports,nesting;
+    unsigned steps,step_limit,completed,imports,nesting;
     bool neg,zero,carry,overflow,ready;
     
     unsigned char tls[16][512];
@@ -108,21 +108,42 @@ static bool transfer(Cpu *c,Reg addr,unsigned reg,unsigned bytes,bool load,bool 
     return true;
 }
 #include "arm64_integer.inc"
+#include "arm64_vector.inc"
 static bool insn(Cpu *c,uint32_t op)
 {
     unsigned d=op&31,n=op>>5&31,m=op>>16&31;
     bool big=op>>31;
     Reg pc=c->pc;
     c->pc+=4;
-    if ((op&0x9f20fc00u)==0x0e208400 || (op&0x9f20fc00u)==0x0e208c00 ||
+    if ((op&0xbf3ffc00)==0x2e213800) { /* SHLL, SHLL2 */
+        unsigned bytes=1u<<((op>>22)&3);
+        if (bytes==8) return false;
+        unsigned char result[16]={0},*src=(unsigned char*)&c->v[n][(op>>30)&1];
+        for (unsigned i=0;i<8;i+=bytes) memcpy(result+i*2+bytes,src+i,bytes);
+        memcpy(c->v[d],result,16);return true;
+    }
+    if ((op&0xbf000000)==0x0d000000) return lane_transfer(c,op,d,n,m);
+    if ((op&0xbf200000)==0x0c000000) return structures(c,op,d,n,m);
+    if ((op&0x9f20fc00)==0x0e20c000 || (op&0x9f20dc00)==0x0e208000)
+        return long_multiply(c,op,d,n,m);
+    if ((op&0x9f20fc00u)==0x0e204400 || (op&0xbf20fc00u)==0x0e209c00 || (op&0x9f20fc00u)==0x0e209400 ||
+        (op&0x9f20fc00u)==0x0e208400 || (op&0x9f20fc00u)==0x0e208c00 ||
         (op&0x9f20fc00u)==0x0e203400 || (op&0x9f20fc00u)==0x0e203c00) {
         unsigned width=8u<<(op>>22&3),count=(op>>30&1)?2:1,how=op>>10&63;
-        if (width==64 && count==1) return false;
+        if (width==64 && (count==1 || how==37 || how==39)) return false;
         bool u=op>>29&1;
         Reg mask=UINT64_MAX>>(64-width),result[2]={0};
         for (unsigned j=0;j<count;j++) for (unsigned i=0;i<64;i+=width) {
             Reg a=(c->v[n][j]>>i)&mask,b=(c->v[m][j]>>i)&mask,v;
             if (how==33) v=u?a-b:a+b;
+            else if (how==17) {
+                int shift=(int8_t)b;
+                if (shift>=0) v=shift>=(int)width?0:a<<shift;
+                else if (u) v=-shift>=(int)width?0:a>>(-shift);
+                else v=(Reg)((int64_t)sx(a,width)>>(-shift>=64?63:-shift));
+            }
+            else if (how==39) v=a*b;
+            else if (how==37) v=u?(c->v[d][j]>>i)-a*b:(c->v[d][j]>>i)+a*b;
             else if (how==35) v=(u?a==b:(a&b)!=0)?mask:0;
             else {
                 if (!u) { a^=UINT64_C(1)<<(width-1);b^=UINT64_C(1)<<(width-1); }
@@ -133,6 +154,7 @@ static bool insn(Cpu *c,uint32_t op)
         memcpy(c->v[d],result,sizeof result);
         return true;
     }
+    if ((op&0x9f800400)==0x0f000400 && (op&0x780000)) return vector_shift(c,op,d,n);
     if ((op&0x9ff80c00u)==0x0f000400u) {
         unsigned cm=op>>12&15,imm=((op>>16&7)<<5)|(op>>5&31);
         bool inv=op>>29&1,q=op>>30&1;
@@ -231,31 +253,65 @@ static bool insn(Cpu *c,uint32_t op)
         if (k==3) arithmetic(c,(op&0x80000000)|0x20000000,v,0);
         set_gpr(c,d,v,big);return true;
     }
-    if ((op&0xfffffc00)==0x4e080c00) {
-        c->v[d][0]=c->v[d][1]=read_gpr(c,n);return true;
+    /* DUP from general register or indexed element, INS from register or lane. */
+    if ((op&0xbfe0f400)==0x0e000400 || (op&0xffe0fc00)==0x4e001c00 ||
+        (op&0xffe08400)==0x6e000400) {
+        if (!(m&15)) return false;
+        unsigned bytes=1u<<__builtin_ctz(m),offset=(m>>1)&~(bytes-1);
+        bool q=(op>>30)&1;
+        unsigned char *dst=(unsigned char*)c->v[d],*src=(unsigned char*)c->v[n];
+        if ((op>>29)&1) {
+            unsigned index=(op>>11)&15;
+            if (index%bytes) return false;
+            memmove(dst+offset,src+index,bytes);return true;
+        }
+        Reg value=read_gpr(c,n);
+        if (op&0x1000) {memcpy(dst+offset,&value,bytes);return true;}
+        if (!q && bytes==8) return false;
+        if (!(op&0x800)) memcpy(&value,src+offset,bytes);
+        for (unsigned i=0;i<(q?16:8);i+=bytes) memcpy(dst+i,&value,bytes);
+        if (!q) c->v[d][1]=0;
+        return true;
     }
     if ((op&0xfffffc00)==0x9e660000 || (op&0xffeffc00)==0x4e083c00) {
         set_gpr(c,d,c->v[n][(op>>20)&1],true);return true;
     }
-    if ((op&0xffeffc00)==0x4e081c00) {
-        c->v[d][op>>20&1]=read_gpr(c,n);return true;
-    }
-    if ((op&0xffe0fc00)==0x6e004000) {
-        Reg first=c->v[n][1],second=c->v[m][0];
-        c->v[d][0]=first;c->v[d][1]=second;return true;
-    }
-    if ((op&0xffe0fc00)==0x6ee04400) {
-        for (int i=0;i<2;i++) {
-            int k=(int8_t)c->v[m][i];
-            Reg u=c->v[n][i];
-            c->v[d][i]=(k<=-64 || k>=64)?0:k<0?u>>(-k):u<<k;
+    if ((op&0xbf3ffc00)==0x0e212800 || (op&0xbf208c00)==0x0e000800)
+        return permute(c,op,d,n,m);
+    if ((op&0xbfe08c00)==0x0e000000) { /* TBL, TBX */
+        unsigned size=16*(1+((op>>13)&3));
+        unsigned char result[16]={0};
+        for (unsigned i=0;i<((op>>30)&1?16:8);i++) {
+            unsigned k=((unsigned char*)c->v[m])[i];
+            if (k<size) result[i]=((unsigned char*)c->v[(n+k/16)%32])[k%16];
+            else if (op&0x1000) result[i]=((unsigned char*)c->v[d])[i];
         }
+        memcpy(c->v[d],result,16);return true;
+    }
+    if ((op&0xbfe08400)==0x2e000000) { /* EXT */
+        unsigned char pair[32];
+        unsigned count=(op>>30)&1?16:8,start=(op>>11)&15;
+        if (start>=count) return false;
+        memcpy(pair,c->v[n],count);memcpy(pair+count,c->v[m],count);
+        memcpy(c->v[d],pair+start,count);
+        if (count==8) c->v[d][1]=0;
         return true;
     }
-    if ((op&0xbf60fc00)==0x0e201c00) {
+    /* AND/BIC/ORR/ORN and EOR/BSL/BIT/BIF. */
+    if ((op&0x9f20fc00)==0x0e201c00) {
         for (int i=0;i<2;i++) {
             Reg a=c->v[n][i],b=c->v[m][i];
-            c->v[d][i]=(op>>23&1)?a|b:a&b;
+            Reg old=c->v[d][i];
+            switch (((op>>27)&4)|((op>>22)&3)) {
+            case 0:c->v[d][i]=a&b;break;
+            case 1:c->v[d][i]=a&~b;break;
+            case 2:c->v[d][i]=a|b;break;
+            case 3:c->v[d][i]=a|~b;break;
+            case 4:c->v[d][i]=a^b;break;
+            case 5:c->v[d][i]=(a&old)|(b&~old);break;
+            case 6:c->v[d][i]=(a&b)|(old&~b);break;
+            case 7:c->v[d][i]=(old&b)|(a&~b);break;
+            }
         }
         if (!(op>>30&1)) c->v[d][1]=0;
         return true;
@@ -277,10 +333,6 @@ static bool insn(Cpu *c,uint32_t op)
         set_gpr(c,d,cond(c,op>>12&15)?read_gpr(c,n):v,big);
         return true;
     }
-    if ((op&0xffeffc00)==0x4e080400) {
-        Reg val=c->v[n][op>>20&1];
-        c->v[d][0]=c->v[d][1]=val;return true;
-    }
     /* Exclusive monitor for one guest CPU, no concurrent writers. */
     if ((op&0x3ffffc00)==0x08dffc00 || (op&0x3ffffc00)==0x089ffc00)
         return transfer(c,c->x[n],d,1u<<(op>>30),op>>22&1,false,false);
@@ -299,12 +351,18 @@ static bool insn(Cpu *c,uint32_t op)
         set_gpr(c,m,!match,false);return true;
     }
 
-    if ((op&0x3f200c00)==0x38200800) {
+    if ((op&0x3b200c00)==0x38200800) {
         unsigned kind=op>>22&3,scale=op>>30,ext=op>>13&7;
         Reg idx=read_gpr(c,m);
         if (ext==2) idx=(uint32_t)idx;
         else if (ext==6) idx=(Reg)(int32_t)idx;
         else if (ext!=3 && ext!=7) return false;
+        if ((op>>26)&1) {
+            if (kind>=2 && scale) return false;
+            if (kind>=2) scale=4;
+            if (op>>12&1) idx<<=scale;
+            return transfer(c,c->x[n]+idx,d,1u<<scale,kind&1,true,false);
+        }
         if ((kind==3 && scale>1) || (kind==2 && scale>2)) return false;
         if (op>>12&1) idx<<=scale;
         if (!transfer(c,c->x[n]+idx,d,1u<<scale,kind!=0,false,kind>=2)) return false;
@@ -324,6 +382,31 @@ static bool insn(Cpu *c,uint32_t op)
     if ((op&0x7fe00000)==0x1b000000) {
         Reg product=read_gpr(c,n)*read_gpr(c,m),base=read_gpr(c,op>>10&31);
         set_gpr(c,d,(op>>15&1)?base-product:base+product,big);return true;
+    }
+    if ((op&0x9fbffc00)==0x0ea0f800) { /* Vector FABS / FNEG */
+        bool q=(op>>30)&1,dbl=(op>>22)&1,negate=(op>>29)&1;
+        if (dbl && !q) return false;
+        Reg sign=dbl?UINT64_C(0x8000000000000000):UINT64_C(0x8000000080000000);
+        for (int i=0;i<2;i++) c->v[d][i]=negate?c->v[n][i]^sign:c->v[n][i]&~sign;
+        if (!q) c->v[d][1]=0;
+        return true;
+    }
+    /* Scalar FMOV, FABS, FNEG and FSQRT (S/D). Keep sign operations bit-exact. */
+    if ((op&0xffbe7c00)==0x1e204000) {
+        bool dbl=(op>>22)&1;
+        unsigned mode=(op>>15)&3;
+        Reg bits=c->v[n][0],sign=(Reg)1<<(dbl?63:31);
+        if (mode==1) bits&=~sign;
+        if (mode==2) bits^=sign;
+        if (mode==3) {
+            if (dbl) {
+                double x;memcpy(&x,&bits,8);x=sqrt(x);memcpy(&bits,&x,8);
+            } else {
+                float x;memcpy(&x,&bits,4);x=sqrtf(x);memcpy(&bits,&x,4);
+            }
+        }
+        c->v[d][0]=dbl?bits:(uint32_t)bits;
+        c->v[d][1]=0;return true;
     }
     if ((op&0xffe01fe0)==0x1e601000) {
         unsigned imm=op>>13&255;
@@ -481,7 +564,10 @@ static bool guest_args(Cpu *c,Reg address,const Reg *args,unsigned n)
     c->x[30]=RETURN_SENTINEL;
     c->pc=address;
     if (n) memcpy(c->x,args,n*8);
-    while (++c->steps<=2000000) {
+    /* Modules stay mapped for a call. Cache the bounds, never decoded bytes. */
+    NdkImage *module=NULL;
+    Reg start=0,span=0;
+    while (++c->steps<=(c->step_limit?c->step_limit:2000000u)) {
         if (c->pc==RETURN_SENTINEL) return c->x[31]==start_sp;
         if ((c->jni || c->in_onload) && c->pc-JNI_TABLE_BASE<2048) {
             if (!(c->in_onload?jni_load_call(c):jni_dispatch(c))) return false;
@@ -502,10 +588,18 @@ static bool guest_args(Cpu *c,Reg address,const Reg *args,unsigned n)
                 android_fp_result(c->bus.runtime,c->v[0]);
             c->x[0]=r;c->pc=c->x[30];continue;
         }
-        NdkImage *module=module_for(c,c->pc);
+        if (c->pc-start>=span || (c->pc&3)) {
+            module=module_for(c,c->pc);
+            Reg offset=c->pc-module->bias;
+            const Elf64_Phdr *p=segment(module,offset,4);
+            if (!p || !(p->p_flags&PF_X) || (offset&3)) {
+                if (c->log) fprintf(c->log,"ndk_invalid_pc=%" PRIx64 "\n",offset);
+                return false;
+            }
+            start=module->bias+p->p_vaddr;
+            span=p->p_memsz-3;
+        }
         Reg off=c->pc-module->bias;
-        const Elf64_Phdr *p=segment(module,off,4);
-        if (!p || !(p->p_flags&PF_X) || off%4) { if(c->log) fprintf(c->log,"ndk_invalid_pc=%" PRIx64 "\n",off); return false; }
         uint32_t op;
         memcpy(&op,module->data+off,4);
         if (!insn(c,op)) {
@@ -513,6 +607,7 @@ static bool guest_args(Cpu *c,Reg address,const Reg *args,unsigned n)
             return false;
         }
     }
+    if (c->log) fprintf(c->log,"ndk_step_limit=%u\n",c->steps-1);
     return false;
 }
 static bool guest_call(Cpu *c,Reg address,Reg arg)
@@ -568,6 +663,7 @@ bool ndk_initialize(NdkImage *im,FILE *log)
         ++c->completed;
     }
     c->ready=c->completed==im->init_count;
+    if (c->ready) c->ready=android_publish_library(c->bus.runtime,"libc++_shared.so",im,guest_export);
     if (log) fprintf(log,"ndk_steps=%u\nndk_calls=%u\nndk_atexit=%u\nndk_completed=%u\nndk_init=%s\n",
         c->steps,c->imports,c->exits.used,c->completed,c->ready?"returned":"blocked");
     return c->ready;

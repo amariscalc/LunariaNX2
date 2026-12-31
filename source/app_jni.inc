@@ -38,6 +38,8 @@ static const char *app_text(const BionicBus *bus,uint64_t p)
 }
 #include "java_unicode.inc"
 #include "jni_strings.inc"
+#include "jni_fields.inc"
+#include "jni_arrays.inc"
 static bool app_jni(void *user,const BionicBus *bus,unsigned slot,uint64_t *x)
 {
     AppJNI *s=user;
@@ -57,6 +59,10 @@ static bool app_jni(void *user,const BionicBus *bus,unsigned slot,uint64_t *x)
         }
         x[0]=app_ref(s,bytes,s->level);return x[0]!=0;
     }
+    if ((slot>=175 && slot<=214) || slot==222 || slot==223)
+        return jni_arrays(s,bus,slot,x,ref,obj);
+    if ((slot>=95 && slot<=112) || (slot>=145 && slot<=162))
+        return jni_field_access(s,slot,x,ref,obj);
     if ((slot>=163 && slot<=170) || slot==220 || slot==221)
         return jni_strings(s,bus,slot,x,ref,obj);
     switch(slot) {
@@ -78,16 +84,34 @@ static bool app_jni(void *user,const BionicBus *bus,unsigned slot,uint64_t *x)
         if (s->log) fprintf(s->log,"jni_field_missing=%s.%.128s %.128s\n",cls->name,name,sig);
         return false;
     }
-    case 116: case 36: {
-        if (!ref || x[2]<0x10000 || x[2]-0x10000>=s->nmethods) return false;
-        struct dvm_method *m=s->methods[x[2]-0x10000];
-        if (!m || !!(m->access&8)!=(slot==116) || m->arg_count<0 || m->arg_count>32) return false;
+    /* Call{,Nonvirtual,Static}{Object,Boolean,Byte,Char,Short,Int,Long,Void}MethodA */
+    case 36: case 39: case 42: case 45: case 48: case 51: case 54: case 63:
+    case 66: case 69: case 72: case 75: case 78: case 81: case 84: case 93:
+    case 116:case 119:case 122:case 125:case 128:case 131:case 134:case 143: {
+        bool direct=slot>=66 && slot<=93,stat=slot>=116;
+        unsigned index=direct?3:2;
+        uint64_t id=x[index];
+        if (!obj || id<0x10000 || id-0x10000>=s->nmethods || dvm_exception(s->vm)) return false;
+        struct dvm_method *m=s->methods[id-0x10000];
+        if (!m || !!(m->access&8)!=stat || m->arg_count<0 || m->arg_count>32) return false;
+        if (direct) {
+            if (x[2]>=MAX_REFS) return false;
+            struct dvm_object *owner=dvm__obj(s->vm,s->refs[x[2]].ref);
+            if (!owner || !owner->klass || !dvm__class_assignable(s->vm,obj->cls,owner->klass) ||
+                !dvm__class_assignable(s->vm,owner->klass,m->cls)) return false;
+        } else if (stat) {
+            if (!cls || !dvm__class_assignable(s->vm,cls,m->cls)) return false;
+        } else {
+            if (!obj || !dvm__class_assignable(s->vm,obj->cls,m->cls)) return false;
+            struct dvm_method *target=dvm_find_method(s->vm,obj->cls,m->name,m->sig);
+            if (target && !(target->access&8)) m=target;
+        }
         if (s->log) fprintf(s->log,"jni_call=%s.%s%s\n",m->cls->name,m->name,m->sig);
         union dvm_value args[32]={0},result={0};
         const char *sig=m->sig+1;
         for (int i=0;i<m->arg_count;i++) {
             uint64_t raw;
-            void *src=bionic_address(bus,x[3]+i*8,8,false);
+            void *src=bionic_address(bus,x[index+1]+i*8,8,false);
             if (!src || !*sig) return false;
             memcpy(&raw,src,8);
             if (*sig=='L' || *sig=='[') {
@@ -99,8 +123,15 @@ static bool app_jni(void *user,const BionicBus *bus,unsigned slot,uint64_t *x)
             } else memcpy(&args[i],&raw,8);
             sig++;
         }
-        if (*sig!=')' || (sig[1]!='L' && sig[1]!='[')) return false;
-        if (!dvm_call(s->vm,m,slot==116?0:ref,args,m->arg_count,&result)) return false;
+        char kind="LZBCSIJFDV"[(slot-(stat?116:direct?66:36))/3];
+        if (*sig!=')' || (sig[1]=='['?'L':sig[1])!=kind) return false;
+        if (!dvm_call(s->vm,m,stat?0:ref,args,m->arg_count,&result)) {
+            x[0]=0;return dvm_exception(s->vm)!=0;
+        }
+        if (kind!='L') {
+            x[0]=kind=='V'?0:kind=='J'?result.ju:result.u;
+            return true;
+        }
         x[0]=app_ref(s,result.l,s->level);return !result.l || x[0];
     }
     case 19: // PushLocalFrame
@@ -122,48 +153,6 @@ static bool app_jni(void *user,const BionicBus *bus,unsigned slot,uint64_t *x)
     case 171:
         if (!obj || obj->kind!=DVM_OBJ_ARRAY) return false;
         x[0]=obj->length;return true;
-    case 176:
-        if ((uint32_t)x[1]>1048576) return false;
-        x[0]=app_ref(s,dvm_new_array(s->vm,'B',"B",(uint32_t)x[1]),s->level);return x[0]!=0;
-    case 200: case 208: {
-        uint32_t pos=(uint32_t)x[2],len=(uint32_t)x[3];
-        if (!obj || obj->kind!=DVM_OBJ_ARRAY || obj->elem_kind!='B' ||
-            pos>obj->length || len>obj->length-pos) return false;
-        if (!len) return true;
-        void *buffer=bionic_address(bus,x[4],len,slot==200);
-        if (!buffer) return false;
-        uint8_t *bytes=(uint8_t*)obj->data+pos;
-        if (slot==200) memcpy(buffer,bytes,len);
-        else memcpy(bytes,buffer,len);
-        return true;
-    }
-    case 184: {
-        if (!obj || obj->kind!=DVM_OBJ_ARRAY || obj->elem_kind!='B') return false;
-        unsigned i=0;while (i<64 && s->copies[i].ptr) ++i;
-        if (i==64) return false;
-        uint8_t *copy=x[2]?bionic_address(bus,x[2],1,true):NULL;
-        if (x[2] && !copy) return false;
-        uint64_t ptr;
-        size_t len=obj->length?obj->length:1;
-        if (!bionic_resize(bus->heap,0,len,&ptr) || !ptr) return false;
-        void *bytes=bionic_heap_span(bus->heap,ptr,len);
-        if (!bytes) {bionic_release(bus->heap,ptr);return false;}
-        memcpy(bytes,obj->data,obj->length);
-        if (copy) *copy=1;
-        s->copies[i].ptr=ptr;s->copies[i].ref=ref;s->copies[i].release=192;x[0]=ptr;return true;
-    }
-    case 192:
-        if (!obj || obj->kind!=DVM_OBJ_ARRAY || obj->elem_kind!='B' || (uint32_t)x[3]>2) return false;
-        for (unsigned i=0;i<64;i++)
-            if (s->copies[i].ptr==x[2] && s->copies[i].ref==ref && s->copies[i].release==192) {
-                void *bytes=bionic_heap_span(bus->heap,x[2],obj->length);
-                if (!bytes) return false;
-                if ((uint32_t)x[3]!=2) memcpy(obj->data,bytes,obj->length);
-                if ((uint32_t)x[3]==1) return true;
-                if (!bionic_release(bus->heap,x[2])) return false;
-                s->copies[i].ptr=0;s->copies[i].ref=0;return true;
-            }
-        return false;
     case 31:
         if (!ref) return false;
         x[0]=app_ref(s,dvm_class_object(s->vm,dvm_object_class(s->vm,ref)),s->level);

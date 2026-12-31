@@ -40,6 +40,9 @@ struct AndroidRuntime {
     Endpoint sockets[16];
     bool resolver_busy,ioerr[FDS];
     unsigned dlrefs[4]; U dlerr;
+    struct { char soname[128]; void *image; GuestExport lookup; unsigned refs; } libraries[24];
+    unsigned library_count;
+    GuestLinkStats link_stats;
     U tokenizer[THREADS];char thread_names[THREADS][16];int options[16][16];
     U math_arg[2];
     Byte data[24576];
@@ -124,6 +127,7 @@ bool android_module(AndroidRuntime *s,U info)
 #include "android_files.inc"
 #include "android_text.inc"
 #include "android_format.inc"
+#include "guest_linker.inc"
 #include "xml_imports.inc"
 #include "icu_imports.inc"
 #include "dispatch_imports.inc"
