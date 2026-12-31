@@ -86,7 +86,9 @@ static bool java_native(void *user,struct dvm *vm,const char *cls,const char *me
         ++trace->jni_completed;
         if (trace->control) atomic_store(&trace->control->completed,trace->jni_completed);
     }
+    trace->has_code=false;
     if (trace->control && ok && end[1]=='I') {
+        snprintf(trace->last_method,sizeof trace->last_method,"%.63s",method);
         trace->last_code=out->i;
         trace->has_code=true;
     }

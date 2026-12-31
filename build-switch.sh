@@ -14,5 +14,5 @@ test "$(dd if=build/lunaria-probe.nro bs=1 skip=16 count=4 2>/dev/null)" = NRO0
 install -Dm644 build/lunaria-probe.nro switch/lunaria-probe/lunaria-probe.nro
 sha256sum switch/lunaria-probe/lunaria-probe.nro
 python3 source/package_sd.py
-sha256sum build/Lunaria-NX2-0.27.0-SD.zip
+sha256sum build/Lunaria-NX2-0.27.1-SD.zip
 printf '%s\n' 'Ready: switch/lunaria-probe/lunaria-probe.nro'

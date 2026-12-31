@@ -173,6 +173,14 @@ grep -E '^(native_enter|jni_completed|guest_link|dex_jni|guest_exception_at|pack
 log=switch/lunaria-probe/probe.log
 grep -qx "boot_worker=joined" "$log"
 grep -qx "boot_cancelled=no" "$log"
+if (( $# )); then
+    grep -qx "boot_final_loads=18" "$log"
+    grep -qx "boot_final_jni=16" "$log"
+    total=$(awk -F= '/^dex_jni_steps=/{sum+=$2} END{print sum+0}' "$log")
+    grep -qx "boot_jni_steps=$total" "$log"
+    grep -q 'Libraries 18  JNI 16  ARM64 steps in JNI ' "$TMP/mock-screen"
+    grep -q 'JNI FairPlayInitContext returned -42032' "$TMP/mock-screen"
+fi
 if (( $# )); then grep -q "^icon_frame=pass side=96$" "$log"; fi
 for field in jni_registered_roundtrip nro_entry thread dex_parser dex_execute dex_native bionic_selftest java_load_library controller_a; do
     grep -q "^${field}=pass$" "$log"

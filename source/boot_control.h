@@ -7,7 +7,8 @@
 typedef struct {
     atomic_bool cancel;
     atomic_uint loaded,completed,steps;
-    char summary[160];
+    unsigned jni_steps; /* Read only after joining the worker. */
+    char summary[256];
 } BootControl;
 
 static inline bool boot_cancelled(BootControl *control)

@@ -737,6 +737,10 @@ NdkCallStatus ndk_java_method(NdkImage *im,const char *short_name,const char *lo
     unsigned before=c->steps;
     c->step_limit=before<128000000u?before+128000000u:256000000u;
     bool ok=guest_args(c,fn,registers,n+1);
+    if (c->control) {
+        c->control->jni_steps+=c->steps-before;
+        atomic_store(&c->control->steps,c->steps);
+    }
     if (c->log) fprintf(c->log,"dex_jni_steps=%u\n",c->steps-before);
     c->in_onload=false;
     if (!ok) {c->ready=false;return NDK_BLOCKED;}

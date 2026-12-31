@@ -24,7 +24,7 @@ $(NAME).elf: Makefile $(SOURCES) $(HEADERS) $(OUT)/expected_elf.h | $(OUT)
 	    -L$(NX)/lib -Wl,--gc-sections -lnx -lm $(ZLIB_LIB) -o $@
 
 $(NAME).nacp: Makefile | $(OUT)
-	$(TOOLS)/nacptool --create "Lunaria NX2 Probe" "@amariscalc" 0.27.0 $@
+	$(TOOLS)/nacptool --create "Lunaria NX2 Probe" "@amariscalc" 0.27.1 $@
 
 $(NAME).nro: $(NAME).elf $(NAME).nacp
 	$(TOOLS)/elf2nro $< $@ --nacp=$(NAME).nacp

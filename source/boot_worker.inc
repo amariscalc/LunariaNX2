@@ -61,7 +61,7 @@ static bool run_boot(FILE *log,ActivityDisplay *display,PadState *pad)
                 display_activity(job.pixels,job.width,job.height,display);
             atomic_store(&job.state,BOOT_RUNNING);
         }
-        if (!(tick++%30) && !display->active && !boot_cancelled(&job.control)) {
+        if (!(tick++%10) && !display->active && !boot_cancelled(&job.control)) {
             printf("\rLibraries %u  JNI %u  ARM64 %u M steps    ",
                 atomic_load(&job.control.loaded),atomic_load(&job.control.completed),
                 atomic_load(&job.control.steps)/1000000);
@@ -75,6 +75,13 @@ static bool run_boot(FILE *log,ActivityDisplay *display,PadState *pad)
     threadWaitForExit(&thread);
     threadClose(&thread);
     fprintf(log,"boot_worker=joined\nboot_cancelled=%s\n",boot_cancelled(&job.control)?"yes":"no");
-    if (!display->active) printf("\n%s\n",job.control.summary[0]?job.control.summary:"See probe.log");
+    unsigned loads=atomic_load(&job.control.loaded),calls=atomic_load(&job.control.completed);
+    fprintf(log,"boot_final_loads=%u\nboot_final_jni=%u\nboot_jni_steps=%u\n",
+            loads,calls,job.control.jni_steps);
+    if (!display->active && !boot_cancelled(&job.control)) {
+        printf("\rLibraries %u  JNI %u  ARM64 steps in JNI %u        \n%s\n",
+               loads,calls,job.control.jni_steps,job.control.summary[0]?job.control.summary:"See probe.log");
+        consoleUpdate(NULL);
+    }
     return !boot_cancelled(&job.control);
 }

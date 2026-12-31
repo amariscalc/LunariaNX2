@@ -97,7 +97,7 @@ struct startup_trace {
     bool initialized,attached,super_created; const char *package;
     FILE *log;
     unsigned external_calls,jni_completed;
-    bool has_code;int32_t last_code;
+    bool has_code;int32_t last_code;char last_method[64];
     char first_failure[192];
     unsigned library_failures;
     bool fixture_loaded;
@@ -520,7 +520,7 @@ void probe_startup_display(FILE *log,PresentFrame show,void *context,BootControl
     else printf("Apple Music: %s\n%s\n",status,detail);
     if (control && trace.has_code && !boot_cancelled(control)) {
         size_t used=strlen(control->summary);
-        snprintf(control->summary+used,sizeof control->summary-used,"\nLast JNI integer: %" PRId32,trace.last_code);
+        snprintf(control->summary+used,sizeof control->summary-used,"\nJNI %.63s returned %" PRId32,trace.last_method,trace.last_code);
     }
     if (log) {
         fprintf(log,"apple_startup=%s\napple_detail=%s\n",status,detail);
