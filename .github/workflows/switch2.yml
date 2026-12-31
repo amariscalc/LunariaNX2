@@ -1,0 +1,47 @@
+name: Switch 2 diagnostic
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/switch2.yml'
+      - 'source/**'
+      - 'tests/**'
+      - 'switch/lunaria-probe/**'
+      - 'build-switch.sh'
+      - 'switch2.sh'
+permissions:
+  contents: read
+jobs:
+  nro:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verify local fixtures
+        run: sha256sum -c tests/fixtures.sha256
+      - name: Build toolchain from pinned ounce-devkit
+        run: |
+          set -euo pipefail
+          sdk="$RUNNER_TEMP/ounce-devkit"
+          git init -q "$sdk"
+          git -C "$sdk" fetch --depth 1 https://github.com/ouncebrew/ounce-devkit.git 707bcc9f2ce4042bd34eff03b6d3f7eb2670aa2b
+          git -C "$sdk" checkout --detach FETCH_HEAD
+          printf '\nRUN dkp-pacman -S --needed --noconfirm switch-zlib\n' >> "$sdk/Dockerfile"
+          docker build -t ounce-devkit:latest "$sdk"
+      - name: Compile offline and package the diagnostic
+        run: |
+          bash switch2.sh
+          cd build
+          sha256sum lunaria-probe.nro Lunaria-NX2-*-SD.zip > SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: LunariaNX2-diagnostic
+          path: |
+            build/lunaria-probe.nro
+            build/Lunaria-NX2-*-SD.zip
+            build/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 7
