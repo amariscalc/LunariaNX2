@@ -45,9 +45,15 @@ La suite comprueba el estado observado, incluido el punto de parada. Un resultad
 
 ## Preparar el diagnóstico para Switch 2
 
+Con el ZIP de Actions puedes seguir las [instrucciones de preparación automática](../README.md#probar-el-diagnóstico-en-switch-2). El preparador comprueba las sumas del archivo, la cabecera del NRO, los cuatro archivos de prueba y el perfil de los APK. Usa solo compilaciones de confianza. Las sumas incluidas comprueban la integridad interna del paquete.
+
+Antes de cada llamada nativa desde Java, Lunaria guarda `native_enter` en la SD. Si el registro termina sin el correspondiente `dex_jni`, el diagnóstico identifica la llamada incompleta. Esto por sí solo no establece la causa de la interrupción. El contador `jni_completed` indica cuántas llamadas devolvieron el control al código Java.
+
+### Compilación local
+
 1. En Windows abre `Lunaria.cmd`, elige **0** y facilita la ruta del APKM o XAPK. En Linux o WSL utiliza la primera orden de abajo. Elige un destino nuevo. El preparador valida el perfil local, conserva las firmas y copia el APK base, ARM64 y una sola densidad.
 2. Para compilar ejecuta la segunda orden en Bash. Se requieren devkitA64, libounce y las herramientas de devkitPro, o una imagen local de Docker `ounce-devkit:latest` seleccionable con `OUNCE_IMAGE`. Se necesita zlib para el destino en `$DEVKITPRO/portlibs/switch` o en `ZLIB_ROOT`. Sin zlib, las pruebas básicas siguen disponibles y se bloquea la lectura del paquete.
-3. Tras una compilación correcta, extrae `build/Lunaria-NX2-0.25.0-SD.zip` en la raíz de la SD. Copia también el contenido de `stage/` a esa raíz para situar los APK en `/switch/lunaria-probe/apple/`. El ZIP para SD solo contiene el NRO y los cuatro archivos de prueba propios.
+3. Tras una compilación correcta, extrae `build/Lunaria-NX2-0.26.0-SD.zip` en la raíz de la SD. Copia también el contenido de `stage/` a esa raíz para situar los APK en `/switch/lunaria-probe/apple/`. El ZIP para SD solo contiene el NRO y los cuatro archivos de prueba propios.
 4. Abre **Lunaria NX2 Probe** en hbmenu. Conserva una copia de `/switch/lunaria-probe/probe.log` antes de reiniciar, ya que cada ejecución reemplaza el registro.
 
 ```bash
@@ -82,7 +88,7 @@ El modo heredado `preparar-apple-dex.py` analiza archivos sueltos y carece del r
 - `source/app_jni.inc` y `source/java_native.inc` gestionan referencias locales y globales, llamadas DEX, exportaciones JNI y copias de arrays. El puente convierte las cadenas entre UTF-16, UTF-8 y UTF-8 modificado. Algunas operaciones de Java todavía se limitan a ASCII. La compatibilidad con Java, Kotlin y la reflexión es parcial.
 - `source/app_lifecycle.inc` comprueba cada retorno antes de avanzar. Los metadatos de la aplicación proceden del manifiesto. El perfil simula API 32 para 7.1.0 y API 30 para 7.0.3. Ambos APK tienen como objetivo API 36. La cobertura de las API es parcial.
 - El sistema de archivos y las preferencias son volátiles. Java y Bionic comparten el árbol de archivos. Las rutas privadas bajo `/data/data` y `/data/user/0` apuntan a los mismos archivos del usuario virtual. La ruta devuelta por `getDatabasePath` está disponible. La implementación del ayudante SQLite difiere la apertura, sin motor de base de datos conectado. El planificador cooperativo puede volver a entrar en `run()` tras una espera y no reanuda una pila arbitraria. El soporte de ejecutores y del bucle de mensajes es parcial.
-- Faltan servicios de plataforma, red real para la aplicación y soporte completo de la interfaz Android. La prueba de imagen del icono funciona por separado. Quedan pendientes la compilación del NRO y las pruebas físicas con la consola.
+- Faltan servicios de plataforma, red real para la aplicación y soporte completo de la interfaz Android. La prueba de imagen del icono funciona por separado. El NRO compila en GitHub Actions. Las pruebas físicas en consola siguen pendientes.
 
 ## Créditos
 

@@ -32,56 +32,73 @@ load_library_request=storeapi result=initialized_support
 package_version_code=1635
 load_library_request=c++_shared result=initialized_cxx
 load_library_request=AMSKit result=initialized_support
+native_enter=com/apple/android/music/foothill/javanative/ADIInterface$Companion.ADISetProvisioningPath
 dex_jni_path=directory
 dex_jni_steps=1564006
 dex_jni_status=0
 dex_jni=com/apple/android/music/foothill/javanative/ADIInterface$Companion.ADISetProvisioningPath result=returned
+native_enter=com/apple/android/music/foothill/javanative/ADIInterface$Companion.ADILoadLibraryWithPath
 dex_jni_path=directory
 dex_jni_steps=355128
 dex_jni_status=0
 dex_jni=com/apple/android/music/foothill/javanative/ADIInterface$Companion.ADILoadLibraryWithPath result=returned
+native_enter=com/apple/android/music/foothill/javanative/ADIInterface$Companion.ADISetProvisioningPath
 dex_jni_path=directory
 dex_jni_steps=359138
 dex_jni_status=0
 dex_jni=com/apple/android/music/foothill/javanative/ADIInterface$Companion.ADISetProvisioningPath result=returned
+native_enter=com/apple/android/music/foothill/javanative/ADIInterface$Companion.ADISetAndroidID
 dex_jni_steps=346815
 dex_jni_status=0
 dex_jni=com/apple/android/music/foothill/javanative/ADIInterface$Companion.ADISetAndroidID result=returned
-dex_jni_steps=69401357
+native_enter=com/apple/android/music/foothill/javanative/FootHillPublic$Companion.FairPlaySetAndroidID
+dex_jni_steps=69439947
 dex_jni_status=0
 dex_jni=com/apple/android/music/foothill/javanative/FootHillPublic$Companion.FairPlaySetAndroidID result=returned
+native_enter=com/apple/android/music/foothill/javanative/FootHillPublic$Companion.FairPlayLoadLibraryWithPath
 dex_jni_path=directory
 dex_jni_steps=561
 dex_jni_status=0
 dex_jni=com/apple/android/music/foothill/javanative/FootHillPublic$Companion.FairPlayLoadLibraryWithPath result=returned
+native_enter=com/apple/android/music/foothill/javanative/KDInterfacePublic$Companion.KDSetAndroidID
 dex_jni_steps=1762468
 dex_jni_status=0
 dex_jni=com/apple/android/music/foothill/javanative/KDInterfacePublic$Companion.KDSetAndroidID result=returned
+native_enter=com/apple/android/music/foothill/javanative/FairPlayHWInfo.allocate
 dex_jni_steps=100
 dex_jni=com/apple/android/music/foothill/javanative/FairPlayHWInfo.allocate result=returned
-dex_jni_steps=641893
+native_enter=com/apple/android/music/foothill/javanative/FootHillPublic$Companion.FairPlayGetGUID
+dex_jni_steps=641199
 dex_jni_status=0
 dex_jni=com/apple/android/music/foothill/javanative/FootHillPublic$Companion.FairPlayGetGUID result=returned
+native_enter=com/apple/android/music/foothill/javanative/FPSAPContextRef.allocate
 dex_jni_steps=99
 dex_jni=com/apple/android/music/foothill/javanative/FPSAPContextRef.allocate result=returned
-dex_jni_steps=517218
+native_enter=com/apple/android/music/foothill/javanative/FootHillPublic$Companion.FairPlaySAPInit
+dex_jni_steps=516553
 dex_jni_status=0
 dex_jni=com/apple/android/music/foothill/javanative/FootHillPublic$Companion.FairPlaySAPInit result=returned
+native_enter=com/apple/android/music/foothill/javanative/FairPlayHWInfo.allocate
 dex_jni_steps=100
 dex_jni=com/apple/android/music/foothill/javanative/FairPlayHWInfo.allocate result=returned
-dex_jni_steps=641674
+native_enter=com/apple/android/music/foothill/javanative/FootHillPublic$Companion.FairPlayGetGUID
+dex_jni_steps=640539
 dex_jni_status=0
 dex_jni=com/apple/android/music/foothill/javanative/FootHillPublic$Companion.FairPlayGetGUID result=returned
+native_enter=org/bytedeco/javacpp/IntPointer.allocateArray
 dex_jni_steps=122
 dex_jni=org/bytedeco/javacpp/IntPointer.allocateArray result=returned
+native_enter=org/bytedeco/javacpp/IntPointer.put
 dex_jni_steps=63
 dex_jni=org/bytedeco/javacpp/IntPointer.put result=returned
+native_enter=com/apple/android/music/foothill/javanative/FootHillPublic$Companion.FairPlayInitContext
 dex_jni_path=directory
-dex_jni_steps=173893
+dex_jni_steps=173287
 dex_jni_status=-42032
 dex_jni=com/apple/android/music/foothill/javanative/FootHillPublic$Companion.FairPlayInitContext result=returned
 lifecycle=com/apple/android/music/AppleMusicApplication.onCreate()V result=blocked
 guest_link=opens:3 missing:0 symbols:9 unresolved:0 closes:0
+jni_completed=16
 window_views=0
 window_content=no
 window_rendered=no

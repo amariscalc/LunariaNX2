@@ -17,14 +17,23 @@ def diagnose(lines):
     pending = ""
     last_call = None
     returned = 0
+    entered = None
     display = {"window_content", "window_rendered"}
-    allowed = {key for key, _ in STEPS} | {"apple_startup", "dex_jni_status"} | display
+    allowed = {key for key, _ in STEPS} | {"apple_startup", "dex_jni_status", "jni_completed"} | display
     for line in lines:
         key, sep, value = line.rstrip("\r\n").partition("=")
+        if sep and key == "native_enter":
+            if entered or not re.fullmatch(r"[a-zA-Z0-9_/$]+\.[a-zA-Z0-9_$]+", value):
+                return 2, "Secuencia de llamadas JNI incompleta o inválida."
+            entered = value
+            pending = ""
         if sep and key == "dex_jni_status":
             pending = value
         if sep and key == "dex_jni":
             match = re.fullmatch(r"[a-zA-Z0-9_/$]+\.([a-zA-Z0-9_$]+) result=(returned|blocked)", value)
+            if entered and (not match or value.partition(" ")[0] != entered):
+                return 2, "El retorno JNI no corresponde con la última llamada."
+            entered = None
             if match:
                 name, outcome = match.groups()
                 returned += outcome == "returned"
@@ -35,6 +44,11 @@ def diagnose(lines):
         if key in fields and key != "dex_jni_status":
             return 2, "Hay registros duplicados. Usa un solo arranque."
         fields[key] = value
+    if entered:
+        name = entered.rsplit(".", 1)[1]
+        return 2, f"Registro incompleto tras {returned} llamadas JNI. Falta el retorno de {name}."
+    if fields.get("jni_completed", str(returned)) != str(returned):
+        return 2, "El total JNI no coincide con los retornos registrados."
     status = fields.get("apple_startup", "")
     if not re.fullmatch(r"[a-z0-9_]+", status):
         return 2, "Falta un estado de arranque válido."

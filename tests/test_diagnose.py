@@ -35,3 +35,11 @@ for outcome in ("blocked", "returned"):
     rc, msg = diagnose(blocked + ["dex_jni=a/b$C.start result=" + outcome])
     assert rc == 3 and "start" in msg and "-12" not in msg
 print("PASS JNI results are scoped to individual calls")
+partial = ["native_enter=a/b$C.setup", "dex_jni_status=0", "dex_jni=a/b$C.setup result=returned",
+           "native_enter=a/b$C.start"]
+code, msg = diagnose(partial)
+assert code == 2 and "start" in msg and "tras 1" in msg
+assert diagnose(partial + ["dex_jni=a/b$C.other result=returned"] + ready)[0] == 2
+assert diagnose(partial[:-1] + ["jni_completed=0"] + blocked[:6])[0] == 2
+assert diagnose(partial[:-1] + ["jni_completed=1"] + blocked[:6])[0] == 3
+print("PASS interrupted JNI calls, mismatched methods and return counters")

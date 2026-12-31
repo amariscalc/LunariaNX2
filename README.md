@@ -1,4 +1,4 @@
-# Lunaria NX2 0.25.0
+# Lunaria NX2 0.26.0
 
 **Apple Music se detiene en `Application.onCreate()` antes de abrir la ventana.** En Linux x86-64, el APK original ejecuta 16 llamadas JNI. La última, `FairPlayInitContext`, devuelve `-42032`. La causa del código sigue sin confirmar. No se ha probado en una Switch 2.
 
@@ -15,7 +15,19 @@ Lunaria ejecuta el código Dalvik y ARM64 del paquete en un entorno mínimo. No 
 - **Carga nativa.** Las 18 solicitudes de carga se completan. La 7.1.0 ejecuta 113 constructores ELF y seis llamadas a `JNI_OnLoad`. El cargador dinámico resuelve nueve símbolos en tres aperturas de bibliotecas del invitado.
 - **Aplicación.** El constructor de `AppleMusicApplication` retorna. Durante `onCreate()`, diez llamadas JNI devuelven cero, cinco completan sin código entero y la última devuelve el error. La aplicación lanza una excepción. El registro no muestra métodos externos pendientes.
 - **Pantalla.** Una actividad DEX de prueba genera un fotograma de 1280 × 720 en memoria. Apple Music no llega a crear vistas.
-- **Switch 2.** Compilación del NRO y prueba física pendientes. Inicio de sesión y reproducción sin verificar.
+- **Switch 2.** NRO compilado y empaquetado con libounce y zlib. Prueba física pendiente. Inicio de sesión y reproducción sin verificar.
+
+## Probar el diagnóstico en Switch 2
+
+Descarga el [artefacto de GitHub Actions](https://github.com/amariscalc/LunariaNX2/actions/runs/52923903460/artifacts/18312836761) y conserva el ZIP exterior sin extraer. Desde la raíz del repositorio ejecuta con Python 3.10 o posterior el siguiente comando. Usa una carpeta de destino nueva.
+
+```bash
+python3 preparar_sd.py LunariaNX2-diagnostic.zip AppleMusic.apkm stage --dpi 320
+```
+
+Copia la carpeta `stage/switch` a la raíz de la SD. Abre **Lunaria NX2 Probe** en hbmenu. El registro queda en `/switch/lunaria-probe/probe.log`. Puedes analizarlo en el PC con `python3 diagnose.py probe.log`. El paquete generado localmente contiene tu copia de la aplicación y es para uso privado.
+
+El artefacto caduca a los siete días. [El flujo de compilación](https://github.com/amariscalc/LunariaNX2/actions/workflows/switch2.yml) permite regenerarlo. La [compilación verificada](https://github.com/amariscalc/LunariaNX2/actions/runs/52923903460) produjo un NRO de 2.842.680 bytes con SHA-256 `bdb8beda57ef100cdb1349daac5d98e1f1f770b62eaf208ec47badd05e83a3ba`.
 
 ## Reproducir la prueba en Linux o WSL
 
