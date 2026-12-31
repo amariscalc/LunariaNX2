@@ -57,10 +57,7 @@ static bool java_native(void *user,struct dvm *vm,const char *cls,const char *me
             fprintf(trace->log,"native_enter=%s.%s\n",cls,method);
             fflush(trace->log);
         }
-#ifdef __SWITCH__
-        printf("JNI %u  %.54s\n",trace->jni_completed+1,method);
-        consoleUpdate(NULL);
-#endif
+
     }
     NdkCallStatus status=ok && arg==end?
         ndk_java_method(trace->cxx,symbol,qualified,regs,nargs+1,&raw):NDK_UNRESOLVED;
@@ -85,11 +82,15 @@ static bool java_native(void *user,struct dvm *vm,const char *cls,const char *me
         }
     }
     while (jni->level) app_pop(jni);
-    if (ok) ++trace->jni_completed;
-#ifdef __SWITCH__
-    if (!ok) puts("JNI call blocked");
-    else if (end[1]=='I' && out->i) printf("JNI returned %" PRId32 "\n",out->i);
-#endif
+    if (ok) {
+        ++trace->jni_completed;
+        if (trace->control) atomic_store(&trace->control->completed,trace->jni_completed);
+    }
+    if (trace->control && ok && end[1]=='I') {
+        trace->last_code=out->i;
+        trace->has_code=true;
+    }
+
     if (ok && end[1]=='I' && trace->log) fprintf(trace->log,"dex_jni_status=%" PRId32 "\n",out->i);
     if (trace->log) fprintf(trace->log,"dex_jni=%s.%s result=%s\n",cls,method,ok?"returned":"blocked");
     if (trace->log) fflush(trace->log);

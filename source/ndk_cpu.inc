@@ -25,6 +25,7 @@ typedef struct GuestCPU {
     BionicExits exits;
     Reg exclusive;unsigned exclusive_size;
     Reg x[32],pc,v[32][2];
+    BootControl *control;
     unsigned steps,step_limit,completed,imports,nesting;
     bool neg,zero,carry,overflow,ready;
     
@@ -557,7 +558,7 @@ static bool jni_load_call(Cpu *c)
 }
 static bool guest_args(Cpu *c,Reg address,const Reg *args,unsigned n)
 {
-    if (n>8 || (n && !args)) return false;
+    if (n>8 || (n && !args) || boot_cancelled(c->control)) return false;
     Reg start_sp=c->nesting?c->x[31]:STACK_START+STACK_BYTES;
     memset(c->x,0,sizeof c->x);
     c->x[31]=start_sp;
@@ -568,6 +569,10 @@ static bool guest_args(Cpu *c,Reg address,const Reg *args,unsigned n)
     NdkImage *module=NULL;
     Reg start=0,span=0;
     while (++c->steps<=(c->step_limit?c->step_limit:2000000u)) {
+        if (!(c->steps & 0xffffu) && c->control) {
+            atomic_store(&c->control->steps,c->steps);
+            if (boot_cancelled(c->control)) return false;
+        }
         if (c->pc==RETURN_SENTINEL) return c->x[31]==start_sp;
         if ((c->jni || c->in_onload) && c->pc-JNI_TABLE_BASE<2048) {
             if (!(c->in_onload?jni_load_call(c):jni_dispatch(c))) return false;
@@ -635,6 +640,10 @@ static bool record_exit(void *ctx,Reg fn,Reg arg)
 {
     Reg result;
     return invoke_nested(ctx,fn,&arg,1,&result);
+}
+void ndk_attach_control(NdkImage *im,BootControl *control)
+{
+    if (im && im->cpu) im->cpu->control=control;
 }
 bool ndk_initialize(NdkImage *im,FILE *log)
 {

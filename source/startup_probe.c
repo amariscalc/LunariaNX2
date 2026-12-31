@@ -85,6 +85,7 @@ bool probe_elf(const char *path, FILE *log);
 #include <stdlib.h>
 #include "app_jni.inc"
 struct startup_trace {
+    BootControl *control;
     GuestWindow *window;
     bool activity_initialized,activity_super;
     AppJNI *jni;
@@ -96,6 +97,7 @@ struct startup_trace {
     bool initialized,attached,super_created; const char *package;
     FILE *log;
     unsigned external_calls,jni_completed;
+    bool has_code;int32_t last_code;
     char first_failure[192];
     unsigned library_failures;
     bool fixture_loaded;
@@ -186,13 +188,14 @@ static bool load_library(struct startup_trace *trace, struct dvm *vm, dvm_ref na
                 if (im) {
                     const bool test=ndk_import_selftest(im);
                     if (trace->log) fprintf(trace->log,"ndk_import_test=%s\n",test?"pass":"unavailable");
-                    printf("C++: %u segments, %u of %u imports modeled\n",
+                    if (!trace->control) printf("C++: %u segments, %u of %u imports modeled\n",
                            report.segments,report.bridged_symbols,report.required_symbols);
                     bool initialized=test && !report.missing_symbols && !report.pending &&
                                      ndk_initialize(im,trace->log);
-                    printf("NDK constructors (%u) under ARM64 interpreter: %s\n",
+                    if (!trace->control) printf("NDK constructors (%u) under ARM64 interpreter: %s\n",
                            report.constructors,initialized?"RETURNED":"BLOCKED");
                     if (initialized && trace->launch) {
+                        ndk_attach_control(im,trace->control);
                         android_profile(ndk_runtime(im),trace->launch->min_sdk);
                         initialized=android_app_dirs(ndk_runtime(im),trace->launch->package);
                         if (trace->log) fprintf(trace->log,"app_directories=%s\n",initialized?"ready":"failed");
@@ -217,7 +220,7 @@ static bool load_library(struct startup_trace *trace, struct dvm *vm, dvm_ref na
                 NdkReport report={0};
                 if (!trace->xml) trace->xml=ndk_link_xml(trace->cxx,path,&report,trace->log);
                 status=trace->xml?"linked_xml":report.missing_symbols?"pending_xml_imports":"blocked_xml";
-                printf("XML library: %s (%u pending)\n",status,report.missing_symbols);
+                if (!trace->control) printf("XML library: %s (%u pending)\n",status,report.missing_symbols);
             }
         }
     }
@@ -230,7 +233,8 @@ static bool load_library(struct startup_trace *trace, struct dvm *vm, dvm_ref na
                        !strcmp(status,"initialized_support");
     if (success) {
         ++trace->successful_requests;
-        printf("Loaded %u | %.60s\n",trace->successful_requests,name);
+        if (trace->control) atomic_store(&trace->control->loaded,trace->successful_requests);
+        if (!trace->control) printf("Loaded %u | %.60s\n",trace->successful_requests,name);
     } else if (strcmp(status,"loaded_fixture")) {
         ++trace->library_failures;
         if (!trace->first_failure[0])
@@ -415,14 +419,15 @@ void probe_android_inventory(FILE *log)
 }
 
 #include "app_lifecycle.inc"
-void probe_startup_display(FILE *log,PresentFrame show,void *context)
+void probe_startup_display(FILE *log,PresentFrame show,void *context,BootControl *control)
 {
     const char *paths[] = {ROOT "apple/classes.dex", ROOT "apple/classes2.dex",
                            ROOT "apple/classes3.dex", ROOT "apple/classes4.dex", ROOT "apple/classes5.dex"};
     if (log) fprintf(log,"package_mode=%s\n",apk_mode());
     if (!app_exists(paths[0])) {
         const char *status = errno == ENOENT ? "skip_missing_dex" : "fail_open";
-        printf("Apple Music: %s\n", status);
+        if (control) snprintf(control->summary,sizeof control->summary,"Apple Music: %s",status);
+        else printf("Apple Music: %s\n", status);
         if (log) fprintf(log,"apple_startup=%s\n",status);
         return;
     }
@@ -434,18 +439,18 @@ void probe_startup_display(FILE *log,PresentFrame show,void *context)
         app_close(manifest);
         if (!parsed) {
             if (log) fputs("apple_startup=invalid_manifest\n",log);
-            puts("Invalid Android manifest");
+            if (!control) puts("Invalid Android manifest");
             return;
         }
         if (log) fprintf(log,"manifest_package=%s\nmanifest_version=%s\nmin_sdk=%u\ntarget_sdk=%u\napplication_class=%s\nlauncher_class=%s\n",
             launch.package,launch.version,launch.min_sdk,launch.target_sdk,launch.application,launch.activity);
-        printf("APK %s | SDK %u - %u\n", launch.version, launch.min_sdk, launch.target_sdk);
+        if (!control) printf("APK %s | SDK %u - %u\n", launch.version, launch.min_sdk, launch.target_sdk);
     }
-    struct startup_trace trace = {.log = log, .launch = apk_active()?&launch:NULL};
+    struct startup_trace trace = {.control=control, .log = log, .launch = apk_active()?&launch:NULL};
     struct dvm_hooks hooks = {.user=&trace,.call_external=report_external,.call_native=java_native,.get_external_static=java_static};
     struct dvm *vm = dvm_create(&hooks);
     if (!vm) {
-        puts("Apple Music: VM allocation failed");
+        if (!control) puts("Apple Music: VM allocation failed");
         if (log) fputs("apple_startup=fail_vm\n",log);
         return;
     }
@@ -458,7 +463,7 @@ void probe_startup_display(FILE *log,PresentFrame show,void *context)
     const size_t dex_count=app_exists(paths[4])?5:4;
     if (log) fprintf(log,"apple_dex_count=%zu\n",dex_count);
     for (size_t i = 0; i < dex_count; ++i) {
-        if (!dvm_add_dex(vm,paths[i])) {
+        if (boot_cancelled(control) || !dvm_add_dex(vm,paths[i])) {
             loaded = false;
             snprintf(detail,sizeof detail,"%s",paths[i]);
             break;
@@ -469,7 +474,7 @@ void probe_startup_display(FILE *log,PresentFrame show,void *context)
         if (apk_active()) {
             struct dvm_class *activity=dvm_find_class(vm,launch.activity);
             bool method=activity && dvm_find_method(vm,activity,"onCreate","(Landroid/os/Bundle;)V");
-            printf("Launcher: %s (%s)\n", launch.activity, method?"onCreate found":"unresolved");
+            if (!control) printf("Launcher: %s (%s)\n", launch.activity, method?"onCreate found":"unresolved");
             if (log) fprintf(log,"launcher_found=%s\nlauncher_oncreate_found=%s\n",
                              activity?"yes":"no",method?"yes":"no");
         }
@@ -491,6 +496,11 @@ void probe_startup_display(FILE *log,PresentFrame show,void *context)
                 dvm_describe_exception(vm,dvm_exception(vm),detail,sizeof detail);
         }
     }
+    if (boot_cancelled(control)) {
+        status="cancelled";
+        detail[0]=0;
+        trace.first_failure[0]=0;
+    }
     if (trace.cxx && log) {
         GuestLinkStats link=android_link_stats(ndk_runtime(trace.cxx));
         fprintf(log,"guest_link=opens:%u missing:%u symbols:%u unresolved:%u closes:%u\n",
@@ -506,7 +516,12 @@ void probe_startup_display(FILE *log,PresentFrame show,void *context)
         struct dvm_method *origin=vm->exc_trace[0];
         fprintf(log,"guest_exception_at=%s.%s%s\n",origin->cls->name,origin->name,origin->sig);
     }
-    printf("Apple Music: %s\n%s\n",status,detail);
+    if (control) snprintf(control->summary,sizeof control->summary,"Apple Music: %.55s\n%.80s",status,detail);
+    else printf("Apple Music: %s\n%s\n",status,detail);
+    if (control && trace.has_code && !boot_cancelled(control)) {
+        size_t used=strlen(control->summary);
+        snprintf(control->summary+used,sizeof control->summary-used,"\nLast JNI integer: %" PRId32,trace.last_code);
+    }
     if (log) {
         fprintf(log,"apple_startup=%s\napple_detail=%s\n",status,detail);
         fprintf(log,"apple_transitive_loaded=%u\n",trace.dependencies);
@@ -526,5 +541,5 @@ void probe_startup_display(FILE *log,PresentFrame show,void *context)
 
 void probe_apple_startup(FILE *log)
 {
-    probe_startup_display(log,NULL,NULL);
+    probe_startup_display(log,NULL,NULL,NULL);
 }

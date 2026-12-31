@@ -3,6 +3,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include "bionic.h"
+#include "boot_control.h"
 
 /* In-memory model of Android support libraries, with a guest-only bias.
  * No host addresses, executable mappings, native calls or on-disk changes. */
@@ -18,6 +19,7 @@ NdkImage *ndk_prepare_cxx(const char *file, NdkReport *report, FILE *log);
 void ndk_discard(NdkImage *image);
 bool ndk_read64(const NdkImage *image, uint64_t offset, uint64_t *value);
 bool ndk_import_selftest(const NdkImage *image);
+void ndk_attach_control(NdkImage *,BootControl *);
 bool ndk_initialize(NdkImage *,FILE *);
 
 #define XML_BASE UINT64_C(0x700020000000)

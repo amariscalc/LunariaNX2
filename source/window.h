@@ -1,4 +1,5 @@
 #pragma once
+#include "boot_control.h"
 #include <stdint.h>
 #include <stdbool.h>
 #include <stddef.h>
@@ -21,4 +22,4 @@ typedef struct {
     unsigned root,count;
 } GuestWindow;
 bool window_draw(const GuestWindow *,uint8_t *,unsigned,unsigned,size_t);
-void probe_startup_display(FILE *,PresentFrame,void *);
+void probe_startup_display(FILE *,PresentFrame,void *,BootControl *);

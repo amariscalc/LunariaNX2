@@ -57,6 +57,8 @@ done
 cc "${flags[@]}" "${vm_flags[@]}" "$ROOT/tests/test_guest.c" "${guest_objects[@]}" -lm -lz -o "$TMP/guest"
 "$TMP/guest" "$TMP/window.dex" "$TMP/application.dex"
 audio_src=(pcm_track.c android_audio.c audio_probe.c "$ROOT/tests/mock/audio_mock.c")
+cc "${flags[@]}" "${vm_flags[@]}" -I"$ROOT/tests/mock" "$ROOT/tests/test_worker.c" "$ROOT/tests/mock/audio_mock.c" -o "$TMP/worker"
+"$TMP/worker"
 cc "${flags[@]}" "${vm_flags[@]}" -I"$ROOT/tests/mock" main.c "${audio_src[@]}" "${objects[@]}" -lm -lz -o "$TMP/console"
 cc "${flags[@]}" "${vm_flags[@]}" -I"$ROOT/tests/mock" "$ROOT/tests/test_audio.c" "${audio_src[@]}" "${objects[@]}" -lm -lz -o "$TMP/audio"
 cd "$TMP"
@@ -169,6 +171,8 @@ fi
 grep -E '^(native_enter|jni_completed|guest_link|dex_jni|guest_exception_at|package_version_code|elf_dependency|guest_open|preferences_open|worker_queued|application_class_init|unimplemented_external|lifecycle=|launcher_|app_directories|window_|ndk_|support_|xml_|apple_|load_library_request=)' "$TMP/log" | grep -Ev '^(ndk|support|xml)_(import|call)='
 "$TMP/console" > "$TMP/mock-screen" 2> "$TMP/mock-errors" || { cat "$TMP/mock-errors"; exit 1; }
 log=switch/lunaria-probe/probe.log
+grep -qx "boot_worker=joined" "$log"
+grep -qx "boot_cancelled=no" "$log"
 if (( $# )); then grep -q "^icon_frame=pass side=96$" "$log"; fi
 for field in jni_registered_roundtrip nro_entry thread dex_parser dex_execute dex_native bionic_selftest java_load_library controller_a; do
     grep -q "^${field}=pass$" "$log"

@@ -104,6 +104,7 @@ static bool display_activity(const uint8_t *rgba,unsigned width,unsigned height,
     return display->active;
 }
 
+#include "boot_worker.inc"
 int main(void)
 {
     consoleInit(NULL);
@@ -111,7 +112,7 @@ int main(void)
     PadState pad;
     padInitializeDefault(&pad);
 
-    puts("Lunaria NX2 0.26.0 - Android compatibility");
+    puts("Lunaria NX2 0.27.0 - Android compatibility");
     puts("Apple Music startup test | @amariscalc\n");
     puts("NRO entry and console: PASS");
 #ifndef LUNARIA_ZLIB
@@ -143,7 +144,7 @@ int main(void)
     if (log) {
         int written = fprintf(log, "nro_entry=pass\nthread=%s\ndex_parser=%s\ndex_execute=%s\ndex_result=%d\n",
                               thread_ok ? "pass" : "fail", dex_ok ? "pass" : "fail", execute_ok ? "pass" : "fail", actual);
-        fprintf(log,"runtime_version=0.26.0\nbionic_selftest=%s\n",bridge_ok?"pass":"fail");
+        fprintf(log,"runtime_version=0.27.0\nbionic_selftest=%s\n",bridge_ok?"pass":"fail");
         uint64_t native = 0;
         bool native_ok = probe_native(&native);
         printf("Dalvik to registered ARM64: %s\n",native_ok ? "PASS" : "FAIL");
@@ -153,10 +154,14 @@ int main(void)
         consoleUpdate(NULL);
         probe_java_loader(log);
         probe_android_inventory(log);
-        probe_startup_display(log,display_activity,&display);
+        bool resume_boot=run_boot(log,&display,&pad);
         int io_error = ferror(log);
         int closed = fclose(log);
         log_ok = written >= 0 && !io_error && closed == 0;
+        if (!resume_boot) {
+            if (display.active) close_activity(&display);
+            consoleExit(NULL);return 0;
+        }
     }
     if (display.active) {
         bool resume=false;
