@@ -27,6 +27,10 @@ Para 480 dpi usa `docs/launch-480.log`. La comparación sigue el orden de las ca
 
 El bucle principal comprueba el mando mientras el hilo de la aplicación ejecuta Dalvik. Con **+** se solicita la cancelación. Hay puntos de comprobación entre ficheros DEX y cada 65.536 pasos de CPU tras la inicialización de la biblioteca C++. La carga de archivos y las llamadas de plataforma pueden retrasar la salida. El registro incluye `boot_worker=joined` al terminar el hilo y `boot_cancelled=yes` si se solicitó la salida durante esa fase.
 
+### Comprobar los contadores
+
+En 0.27.1, `boot_final_loads`, `boot_final_jni` y `boot_jni_steps` se escriben después de esperar al hilo. El analizador compara estos valores con las cargas registradas, los retornos JNI y la suma de `dex_jni_steps`. La cifra de pasos de la pantalla final solo incluye las llamadas JNI desde Java. El contador de progreso durante el arranque también incluye la inicialización de bibliotecas. El valor exacto puede variar entre ejecuciones.
+
 ### Interpretar el primer fotograma
 
 | Registro | Significado |
@@ -65,7 +69,7 @@ Antes de cada llamada nativa desde Java, Lunaria guarda `native_enter` en la SD.
 
 1. En Windows abre `Lunaria.cmd`, elige **0** y facilita la ruta del APKM o XAPK. En Linux o WSL utiliza la primera orden de abajo. Elige un destino nuevo. El preparador valida el perfil local, conserva las firmas y copia el APK base, ARM64 y una sola densidad.
 2. Para compilar ejecuta la segunda orden en Bash. Se requieren devkitA64, libounce y las herramientas de devkitPro, o una imagen local de Docker `ounce-devkit:latest` seleccionable con `OUNCE_IMAGE`. Se necesita zlib para el destino en `$DEVKITPRO/portlibs/switch` o en `ZLIB_ROOT`. Sin zlib, las pruebas básicas siguen disponibles y se bloquea la lectura del paquete.
-3. Tras una compilación correcta, extrae `build/Lunaria-NX2-0.27.0-SD.zip` en la raíz de la SD. Copia también el contenido de `stage/` a esa raíz para situar los APK en `/switch/lunaria-probe/apple/`. El ZIP para SD solo contiene el NRO y los cuatro archivos de prueba propios.
+3. Tras una compilación correcta, extrae `build/Lunaria-NX2-0.27.1-SD.zip` en la raíz de la SD. Copia también el contenido de `stage/` a esa raíz para situar los APK en `/switch/lunaria-probe/apple/`. El ZIP para SD solo contiene el NRO y los cuatro archivos de prueba propios.
 4. Abre **Lunaria NX2 Probe** en hbmenu. Conserva una copia de `/switch/lunaria-probe/probe.log` antes de reiniciar, ya que cada ejecución reemplaza el registro.
 
 ```bash
@@ -100,7 +104,7 @@ El modo heredado `preparar-apple-dex.py` analiza archivos sueltos y carece del r
 - `source/app_jni.inc` y `source/java_native.inc` gestionan referencias locales y globales, llamadas DEX, exportaciones JNI y copias de arrays. El puente convierte las cadenas entre UTF-16, UTF-8 y UTF-8 modificado. Algunas operaciones de Java todavía se limitan a ASCII. La compatibilidad con Java, Kotlin y la reflexión es parcial.
 - `source/app_lifecycle.inc` comprueba cada retorno antes de avanzar. Los metadatos de la aplicación proceden del manifiesto. El perfil simula API 32 para 7.1.0 y API 30 para 7.0.3. Ambos APK tienen como objetivo API 36. La cobertura de las API es parcial.
 - El sistema de archivos y las preferencias son volátiles. Java y Bionic comparten el árbol de archivos. Las rutas privadas bajo `/data/data` y `/data/user/0` apuntan a los mismos archivos del usuario virtual. La ruta devuelta por `getDatabasePath` está disponible. La implementación del ayudante SQLite difiere la apertura, sin motor de base de datos conectado. El planificador cooperativo puede volver a entrar en `run()` tras una espera y no reanuda una pila arbitraria. El soporte de ejecutores y del bucle de mensajes es parcial.
-- Faltan servicios de plataforma, red real para la aplicación y soporte completo de la interfaz Android. La prueba de imagen del icono funciona por separado. El NRO compila en GitHub Actions. Las pruebas físicas en consola siguen pendientes.
+- Faltan servicios de plataforma, red real para la aplicación y soporte completo de la interfaz Android. La prueba de imagen del icono funciona por separado. El NRO compila en GitHub Actions. La prueba física de la 0.27.0 confirma el bloqueo de la 7.1.0 en Application.onCreate. Falta validar en consola los contadores de la 0.27.1.
 
 ## Créditos
 
