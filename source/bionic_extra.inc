@@ -18,7 +18,7 @@ static bool finalize_guest(const BionicBus *bus,uint64_t dso)
     }
 }
 
-static int encode_utf8(uint32_t c,unsigned char bytes[4])
+static int guest_encode_utf8(uint32_t c,unsigned char bytes[4])
 {
     if (c>0x10ffff || (c>=0xd800 && c<0xe000)) return -1;
     if (c<128) { bytes[0]=(unsigned char)c; return 1; }
@@ -105,7 +105,7 @@ static bool extra_dispatch(const BionicBus *bus,enum op fn,const uint64_t *a,
     if (!bus->heap) return false;
     if (fn==WCRTOMB) {
         unsigned char bytes[4];
-        int n=encode_utf8(x ? (uint32_t)y : 0,bytes);
+        int n=guest_encode_utf8(x ? (uint32_t)y : 0,bytes);
         unsigned char *ps=z ? span(bus,z,4,true) : NULL;
         if (z && !ps) return false;
         if (n<0) { *r=UINT64_MAX; bus->heap->guest_errno=84; return true; }

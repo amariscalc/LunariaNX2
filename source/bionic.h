@@ -32,6 +32,7 @@ bool bionic_dispatch_args(const BionicBus *,uint64_t,const uint64_t *,size_t,uin
 typedef struct AndroidRuntime AndroidRuntime;
 typedef bool (*GuestCallback)(void *,uint64_t,const uint64_t *,size_t,uint64_t *);
 AndroidRuntime *android_create(void);
+void android_profile(AndroidRuntime *,unsigned);
 void android_destroy(AndroidRuntime *);
 void android_callback(AndroidRuntime *,GuestCallback,void *);
 bool android_attach(AndroidRuntime *,unsigned);

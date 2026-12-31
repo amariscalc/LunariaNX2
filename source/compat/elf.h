@@ -2,6 +2,7 @@
  * ELF gABI and AAELF64. Linux tests also compile against system <elf.h>. */
 #pragma once
 #include <stdint.h>
+typedef uint64_t Elf64_Relr;
 #define ELFMAG "\177ELF"
 #define SELFMAG 4
 enum { EI_CLASS=4,EI_DATA=5,EI_VERSION=6,ELFCLASS32=1,ELFCLASS64=2,

@@ -17,7 +17,7 @@ static bool convert_string(PARAMS)
         if (wide) {
             uint32_t cp;Byte encoded[4];
             if (!unit(b,ptr,0,4,&cp)) return false;
-            int k=encode_utf8(cp,encoded);
+            int k=guest_encode_utf8(cp,encoded);
             if (k<0) { if (x) store_bytes(b,y,&ptr,8); ERR(84); }
             if ((unsigned)k>cap-done) break;
             if (x && !store_bytes(b,x+done,encoded,k)) return false;

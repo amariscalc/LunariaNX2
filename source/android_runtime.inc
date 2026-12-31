@@ -1,3 +1,4 @@
+#include "guest_profile.h"
 /* Per-process, cooperative Android model. Guest files never name host files. */
 #ifdef __SWITCH__
 #include <switch.h>
@@ -33,6 +34,7 @@ typedef struct { z_stream z; U key; int fd; bool compress,gzip,direct,ended; } C
 typedef struct {bool live,listening;int peer;Byte addr[16],queue[4096];size_t used;} Endpoint;
 typedef struct {enum op kind; U value,interval,watch[16][2];int clockid;bool semaphore;} GuestEvent;
 struct AndroidRuntime {
+    unsigned sdk;
 #ifdef LUNARIA_ZLIB
     Compression codecs[12];
 #endif
@@ -133,6 +135,10 @@ bool android_module(AndroidRuntime *s,U info)
 #include "dispatch_imports.inc"
 #include "core_imports.inc"
 #include "platform_imports.inc"
+void android_profile(AndroidRuntime *s,unsigned minimum)
+{
+    if (s) s->sdk=guest_sdk(minimum);
+}
 static bool android_dispatch(PARAMS)
 {
     START;
@@ -162,10 +168,13 @@ static bool android_dispatch(PARAMS)
     }
     case OP_abort: s->stopped=true;return false;
     case OP_android_set_abort_message: return getstr(b,x,s->message,sizeof s->message);
-    case OP___system_property_get:
+    case OP___system_property_get: {
         if (!getstr(b,x,str,sizeof str)) return false;
-        /* Empty property store. Android returns length zero for absent keys. */
-        return store_bytes(b,y,"",1);
+        const char *value=guest_property(s->sdk,str);
+        size_t len=strlen(value);
+        if (!store_bytes(b,y,value,len+1)) return false;
+        RET(len);
+    }
     case OP_getenv:
         if (!getstr(b,x,str,sizeof str)) return false;
         if (!strcmp(str,"TMPDIR")) RET(put_static(s,5500,"/tmp"));

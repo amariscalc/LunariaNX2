@@ -166,6 +166,13 @@ static void system_test(void)
     assert(C(getenv,S(5300,"HOME")) && !C(getenv,S(5300,"NONE")));
     mem[5400]=123;
     assert(!C(__system_property_get,5300,5400) && !mem[5400]);
+    android_profile(b.runtime,32);
+    assert(C(__system_property_get,S(5300,"ro.product.cpu.abilist64"),5400)==9 && EQ(5400,"arm64-v8a"));
+    assert(C(__system_property_get,S(5300,"ro.build.version.sdk"),5400)==2 && EQ(5400,"32"));
+    android_profile(b.runtime,30);
+    assert(C(__system_property_get,5300,5400)==2 && EQ(5400,"30"));
+    assert(C(__system_property_get,S(5300,"ro.arch"),5400)==7 && EQ(5400,"aarch64"));
+    assert(!C(__system_property_get,S(5300,"ro.serialno"),5400) && !mem[5400]);
     assert(android_module(b.runtime,3000) && C(dl_iterate_phdr,3,17)==77);
     assert(!C(openlog,S(5500,"test"),0,0) && !C(syslog,6,S(5550,"item %u"),1) && !C(closelog,0));
     assert(!C(android_set_abort_message,S(5600,"guest only")));

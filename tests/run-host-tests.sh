@@ -143,6 +143,8 @@ if (( $# )); then
     # turn a different exception (or a real launch) into a passing old baseline.
     grep -Fqx 'dex_jni_path=directory' "$TMP/log"
     grep -Fqx 'guest_link=opens:3 missing:0 symbols:9 unresolved:0 closes:0' "$TMP/log"
+    grep -qx 'jni_completed=16' "$TMP/log"
+    diff <(sed -n 's/^native_enter=//p' "$TMP/log") <(sed -n 's/^dex_jni=\(.*\) result=returned$/\1/p' "$TMP/log")
     [[ $(grep -c '^dex_jni=.* result=returned$' "$TMP/log") == 16 ]]
     [[ $(grep -c '^dex_jni_steps=[1-9][0-9]*$' "$TMP/log") == 16 ]]
     [[ $(grep -c '^dex_jni_status=0$' "$TMP/log") == 10 ]]
@@ -164,7 +166,7 @@ if (( $# )); then
 else
     grep -q '^apple_startup=skip_missing_dex$' "$TMP/log"
 fi
-grep -E '^(guest_link|dex_jni|guest_exception_at|package_version_code|elf_dependency|guest_open|preferences_open|worker_queued|application_class_init|unimplemented_external|lifecycle=|launcher_|app_directories|window_|ndk_|support_|xml_|apple_|load_library_request=)' "$TMP/log" | grep -Ev '^(ndk|support|xml)_(import|call)='
+grep -E '^(native_enter|jni_completed|guest_link|dex_jni|guest_exception_at|package_version_code|elf_dependency|guest_open|preferences_open|worker_queued|application_class_init|unimplemented_external|lifecycle=|launcher_|app_directories|window_|ndk_|support_|xml_|apple_|load_library_request=)' "$TMP/log" | grep -Ev '^(ndk|support|xml)_(import|call)='
 "$TMP/console" > "$TMP/mock-screen" 2> "$TMP/mock-errors" || { cat "$TMP/mock-errors"; exit 1; }
 log=switch/lunaria-probe/probe.log
 if (( $# )); then grep -q "^icon_frame=pass side=96$" "$log"; fi
@@ -172,7 +174,7 @@ for field in jni_registered_roundtrip nro_entry thread dex_parser dex_execute de
     grep -q "^${field}=pass$" "$log"
 done
 # Per-call step counts vary with the VM-local profile. Compare ordered outcomes.
-diff <(grep -E '^(guest_link|dex_jni(=|_status=|_path=)|guest_exception_at|package_version_code|application_class_init|lifecycle=|launcher_|app_directories|window_|jni_arm64_dalvik|loader_missing|ndk_|apple_|xml_|support_|load_library_request=)' "$TMP/log") <(grep -E '^(guest_link|dex_jni(=|_status=|_path=)|guest_exception_at|package_version_code|application_class_init|lifecycle=|launcher_|app_directories|window_|jni_arm64_dalvik|loader_missing|ndk_|apple_|xml_|support_|load_library_request=)' "$log")
+diff <(grep -E '^(native_enter|jni_completed|guest_link|dex_jni(=|_status=|_path=)|guest_exception_at|package_version_code|application_class_init|lifecycle=|launcher_|app_directories|window_|jni_arm64_dalvik|loader_missing|ndk_|apple_|xml_|support_|load_library_request=)' "$TMP/log") <(grep -E '^(native_enter|jni_completed|guest_link|dex_jni(=|_status=|_path=)|guest_exception_at|package_version_code|application_class_init|lifecycle=|launcher_|app_directories|window_|jni_arm64_dalvik|loader_missing|ndk_|apple_|xml_|support_|load_library_request=)' "$log")
 grep '^pcm_' "$log"
 grep -q '^pcm_result=drained$' "$log"
 grep -q '^pcm_result=cancelled$' "$log"

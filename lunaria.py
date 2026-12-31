@@ -1,4 +1,4 @@
-"""Lunaria NX2 0.25.0 · Apple Music en Android de Ouncarium."""
+"""Lunaria NX2 0.26.0 · Apple Music en Android de Ouncarium."""
 import argparse
 import hashlib
 import ipaddress
@@ -168,7 +168,7 @@ def main(argv=None):
         p.add_argument("--report", type=Path, help="Nuevo JSON, sin sobrescribir archivos")
     args = parser.parse_args(argv)
     args.xapk = getattr(args, "xapk", None)
-    report = dict(version="0.25.0", action=args.action, stage="init", login="untested", playback="untested")
+    report = dict(version="0.26.0", action=args.action, stage="init", login="untested", playback="untested")
     try:
         with tempfile.TemporaryDirectory(prefix="lunaria-") as tmp:
             run(args, report, Path(tmp))

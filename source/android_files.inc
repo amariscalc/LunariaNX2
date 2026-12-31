@@ -430,12 +430,12 @@ static bool files(PARAMS)
             c=(c<<6)|(v&63);
         }
         Byte tmp[4];
-        if (encode_utf8(c,tmp)!=(int)len || tmp[0]!=first) return fault(b,r,84,UINT32_MAX);
+        if (guest_encode_utf8(c,tmp)!=(int)len || tmp[0]!=first) return fault(b,r,84,UINT32_MAX);
         RET(c);
     }
     case OP_ungetc:case OP_ungetwc:case OP_fputc:case OP_fputwc: {
         Byte bytes[4]={(Byte)x};
-        int k=(op==OP_fputwc || op==OP_ungetwc)?encode_utf8(x,bytes):1;
+        int k=(op==OP_fputwc || op==OP_ungetwc)?guest_encode_utf8(x,bytes):1;
         if (k<0) return fault(b,r,84,UINT32_MAX);
         if (op==OP_ungetc || op==OP_ungetwc) {
             if ((uint32_t)x==UINT32_MAX || f->npush+k>4) RET(UINT32_MAX);

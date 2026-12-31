@@ -95,7 +95,7 @@ struct startup_trace {
     bool oncreate,created,activity_called,activity_created,native_stop;
     bool initialized,attached,super_created; const char *package;
     FILE *log;
-    unsigned external_calls;
+    unsigned external_calls,jni_completed;
     char first_failure[192];
     unsigned library_failures;
     bool fixture_loaded;
@@ -193,6 +193,7 @@ static bool load_library(struct startup_trace *trace, struct dvm *vm, dvm_ref na
                     printf("NDK constructors (%u) under ARM64 interpreter: %s\n",
                            report.constructors,initialized?"RETURNED":"BLOCKED");
                     if (initialized && trace->launch) {
+                        android_profile(ndk_runtime(im),trace->launch->min_sdk);
                         initialized=android_app_dirs(ndk_runtime(im),trace->launch->package);
                         if (trace->log) fprintf(trace->log,"app_directories=%s\n",initialized?"ready":"failed");
                     }
@@ -495,6 +496,7 @@ void probe_startup_display(FILE *log,PresentFrame show,void *context)
         fprintf(log,"guest_link=opens:%u missing:%u symbols:%u unresolved:%u closes:%u\n",
             link.opens,link.missing,link.symbols,link.unresolved,link.closes);
     }
+    if (log) fprintf(log,"jni_completed=%u\n",trace.jni_completed);
     submit_activity(&trace,show,context);
     free(trace.window);
     if (trace.first_failure[0] && !detail[0])

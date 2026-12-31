@@ -1,3 +1,4 @@
+#include "guest_profile.h"
 #include "java_stack.inc"
 #include "java_numbers.inc"
 #include "java_charset.inc"
@@ -202,7 +203,7 @@ static bool java_core(struct startup_trace *trace,struct dvm *vm,const char *cls
             out->l=dvm_new_string(vm,trace->properties[i].value);return out->l!=0;
         }
         static const char *const props[][2]={
-            {"os.name","Linux"},{"os.arch","aarch64"},{"java.vm.name","Dalvik"},
+            {"os.name","Linux"},{"os.arch",GUEST_ARCH},{"java.vm.name","Dalvik"},
             {"file.separator","/"},{"path.separator",":"},{"line.separator","\n"},
             {"java.io.tmpdir","/tmp"},{"user.home","/"},{"file.encoding","UTF-8"}
         };
@@ -359,8 +360,17 @@ static bool java_static(void *user,struct dvm *vm,const char *cls,const char *fi
         }
         out->l=t->locale_root;return out->l!=0;
     }
+    if (!strcmp(cls,"android/os/Build") && !strcmp(type,"Ljava/lang/String;") &&
+        (!strcmp(field,"CPU_ABI") || !strcmp(field,"CPU_ABI2"))) {
+        out->l=dvm_new_string(vm,!strcmp(field,"CPU_ABI")?GUEST_ABI:"");return out->l!=0;
+    }
+    if (!strcmp(cls,"android/os/Build$VERSION") && !strcmp(type,"Ljava/lang/String;") &&
+        !strcmp(field,"RELEASE")) {
+        unsigned sdk=guest_sdk(t && t->launch?t->launch->min_sdk:0);
+        out->l=dvm_new_string(vm,guest_property(sdk,"ro.build.version.release"));return out->l!=0;
+    }
     if (!strcmp(cls,"android/os/Build$VERSION") && !strcmp(field,"SDK_INT") && !strcmp(type,"I")) {
-        out->i=t && t->launch && t->launch->min_sdk==32?32:30;return true; /* guest compatibility level, API coverage remains partial */
+        out->i=guest_sdk(t && t->launch?t->launch->min_sdk:0);return true; /* guest compatibility level, API coverage remains partial */
     }
     if (!strcmp(cls,"java/util/concurrent/TimeUnit") && !strcmp(type,"Ljava/util/concurrent/TimeUnit;")) {
         static const char *names[]={"NANOSECONDS","MICROSECONDS","MILLISECONDS","SECONDS","MINUTES","HOURS","DAYS"};
