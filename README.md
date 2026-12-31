@@ -15,11 +15,11 @@ Lunaria ejecuta el código Dalvik y ARM64 del paquete en un entorno mínimo. No 
 - **Carga nativa.** Las 18 solicitudes de carga se completan. La 7.1.0 ejecuta 113 constructores ELF y seis llamadas a `JNI_OnLoad`. El cargador dinámico resuelve nueve símbolos en tres aperturas de bibliotecas del invitado.
 - **Aplicación.** El constructor de `AppleMusicApplication` retorna. Durante `onCreate()`, diez llamadas JNI devuelven cero, cinco completan sin código entero y la última devuelve el error. La aplicación lanza una excepción. El registro no muestra métodos externos pendientes.
 - **Pantalla.** Una actividad DEX de prueba genera un fotograma de 1280 × 720 en memoria. Apple Music no llega a crear vistas.
-- **Switch 2.** La prueba física con Lunaria 0.27.0 y Apple Music 7.1.0 (1635) coincide con los 69 hitos comparados en Linux. El hilo terminó sin cancelación. La 0.27.1 está pendiente de prueba física. Inicio de sesión y reproducción sin verificar.
+- **Switch 2.** La prueba física con Lunaria 0.27.1 y Apple Music 7.1.0 (1635) coincide con los 69 hitos comparados en Linux. El hilo terminó sin cancelación. Los tres contadores finales del registro coinciden con el recuento de eventos. Inicio de sesión y reproducción sin verificar.
 
 ## Resultado en consola
 
-La ejecución registrada en Switch 2 completó 18 cargas y 75.827.116 pasos ARM64 en las llamadas JNI. Después de que `FairPlayInitContext` devolviera `-42032`, la aplicación lanzó `qe8` en `vk1.e(I)V`. El contador de pantalla de la 0.27.0 podía conservar una lectura intermedia. La 0.27.1 actualiza los totales al terminar el hilo y muestra el método asociado al último resultado entero.
+La ejecución registrada en Switch 2 completó 18 cargas y 75.776.030 pasos ARM64 en 16 llamadas JNI. Después de que `FairPlayInitContext` devolviera `-42032`, la aplicación lanzó `qe8` en `vk1.e(I)V`. El registro confirma que el hilo terminó sin que se creara MainActivity. El número de pasos ARM64 puede variar entre ejecuciones.
 
 ## Probar el diagnóstico en Switch 2
 
